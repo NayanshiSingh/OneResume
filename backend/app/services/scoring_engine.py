@@ -8,7 +8,6 @@ Formula (conceptual):
                 + keyword_bonus
 """
 
-import re
 from datetime import datetime
 
 from app.domain.resume_draft import JDData

@@ -7,7 +7,7 @@ import pytest
 
 from app.config import settings
 from app.domain.resume_draft import JDData
-from app.services import jd_analyzer, rewrite_service
+from app.services import jd_analyzer, llm_client, rewrite_service
 from app.services.claim_checks import check_rewrite
 from tests.conftest import make_draft
 
@@ -217,8 +217,6 @@ def test_export_uses_accepted_wording(client, draft_with_suggestions):
 
 
 # ── Rate limits ──────────────────────────────────────────────
-
-from app.services import llm_client
 
 
 def _rate_limit_error():
