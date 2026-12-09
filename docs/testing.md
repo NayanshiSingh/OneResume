@@ -74,7 +74,7 @@ Each case maps to an automated test. Status is from the latest CI run on `main`.
 | TC19 | Hedged wording lowers the label | "Helped the team with Kubernetes" | Needs confirmation | `test_evidence_service.py::test_hedged_evidence_needs_confirmation` | Pass |
 | TC20 | Years counted from relevant jobs only | Ops job 7 y + software job 1.5 y; "2-5 years software engineering" | Only the software job counted; not found | `test_experience_years.py::test_only_entries_about_the_requirement_are_counted` | Pass |
 | TC21 | Overlapping jobs counted once | Two overlapping jobs | Union of months | `test_experience_years.py::test_overlapping_jobs_are_counted_once` | Pass |
-| TC22 | Related evidence explains not-found | "Kubernetes" with an AWS ECS bullet (embeddings on) | ECS bullet listed as considered | `test_drafts.py::test_not_found_requirements_show_the_closest_bullets_by_meaning` | Pass |
+| TC22 | Related evidence needs a shared word | "Kubernetes" and "CI/CD" with an AWS ECS bullet and a "CI pipelines" bullet (embeddings on) | Kubernetes lists nothing; CI/CD lists the CI pipelines bullet | `test_drafts.py::test_related_evidence_needs_a_shared_word_even_with_embeddings_on` | Pass |
 | TC23 | Draft jobs are idempotent | Same idempotency key twice | Same job returned, one draft | `test_jobs.py::test_same_idempotency_key_returns_the_same_job` | Pass |
 | TC24 | Crashed worker's job is picked up again | Job running past the stale limit | Reclaimed and completed | `test_jobs.py::test_job_abandoned_by_a_crashed_worker_is_picked_up_again` | Pass |
 | TC25 | Drafts keep the user's wording | Build a draft | Bullet text equals profile text | `test_drafts.py::TestBuilding::test_uses_original_wording` | Pass |

@@ -377,7 +377,7 @@ macOS: prefix backend commands with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/li
 | `test_embedding_service.py` | Embedding generation and cosine similarity |
 | `test_scoring_engine.py` | Composite scoring formula |
 | `test_jobs.py` | Background jobs: idempotency, failure, retry, stale reclaim |
-| `test_drafts.py` | Selection, edits, approval by revision, export, covers map, related evidence by meaning |
+| `test_drafts.py` | Selection, edits, approval by revision, export, covers map, related evidence needs a shared word |
 | `test_rewrites.py` | Claim checks, the two-step suggestion check, accepting suggestions, rate-limit retries |
 | `test_llm_client.py` | Provider selection, the OpenAI-compatible adapter, strict schemas, rate limits |
 | `test_exports.py` | Private artifact storage, correct download formats, template escaping |
