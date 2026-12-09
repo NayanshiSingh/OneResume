@@ -73,3 +73,41 @@ def test_checks_are_private(client, make_client):
     other = make_client()
     signup(other, "other@example.com")
     assert "vague_bullet" not in _kinds(_checks(other))
+
+
+def _date_checks(client) -> list[dict]:
+    return [c for c in _checks(client) if c["kind"] == "dates"]
+
+
+def test_experience_ending_before_it_starts_is_a_warning(client):
+    client.post("/api/profile/experience", json={"company": "Ledgerly", "role": "Intern", "start_date": "2025-06", "end_date": "2025-01"})
+    [check] = _date_checks(client)
+    assert check["severity"] == "warning" and check["section"] == "experience"
+    assert "Intern at Ledgerly ends before it starts" in check["message"]
+
+
+def test_finished_job_ending_in_the_future_is_flagged_but_present_is_not(client):
+    next_year = date.today().year + 1
+    client.post("/api/profile/experience", json={"company": "Ledgerly", "role": "Intern", "start_date": "2025-06", "end_date": f"{next_year}-01"})
+    client.post("/api/profile/experience", json={"company": "Brightpath", "role": "Engineer", "start_date": "2024-01", "end_date": "Present"})
+    [check] = _date_checks(client)
+    assert check["severity"] == "info" and "Ledgerly ends in the future" in check["message"]
+
+
+def test_unreadable_dates_ask_for_yyyy_mm(client):
+    client.post("/api/profile/experience", json={"company": "Ledgerly", "role": "Intern", "start_date": "Summer 2024", "end_date": "2024-08"})
+    [check] = _date_checks(client)
+    assert '"Summer 2024"' in check["message"] and "YYYY-MM" in check["message"]
+
+
+def test_education_ending_before_it_starts(client):
+    client.post("/api/profile/education", json={"institution": "State University", "degree": "BS", "start_year": 2024, "end_year": 2021})
+    [check] = _date_checks(client)
+    assert check["severity"] == "warning" and check["section"] == "education"
+
+
+def test_gaps_between_jobs_are_never_mentioned(client):
+    client.post("/api/profile/experience", json={"company": "Ledgerly", "role": "Engineer", "start_date": "2016-01", "end_date": "2018-06"})
+    client.post("/api/profile/experience", json={"company": "Brightpath", "role": "Engineer", "start_date": "2023-02", "end_date": "Present"})
+    assert _date_checks(client) == []
+    assert not any("gap" in c["message"].lower() for c in _checks(client))

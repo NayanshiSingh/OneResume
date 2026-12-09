@@ -173,7 +173,7 @@ export interface CoverageItem {
 }
 
 export interface ProfileCheck {
-    kind: "contact" | "empty" | "graduation_month" | "vague_bullet" | "listed_only_skills";
+    kind: "contact" | "empty" | "dates" | "graduation_month" | "vague_bullet" | "listed_only_skills";
     severity: "warning" | "info";
     message: string;
     section?: string | null;
