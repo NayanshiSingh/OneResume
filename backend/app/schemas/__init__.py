@@ -310,6 +310,7 @@ SkillTerm = Annotated[str, Field(min_length=1, max_length=200)]
 
 class JDStructured(BaseModel):
     role_title: str = Field("", max_length=255)
+    company: str = Field("", max_length=255)
     experience_level: str = Field("", max_length=50)
     must_have_skills: list[SkillTerm] = Field([], max_length=60)
     nice_to_have_skills: list[SkillTerm] = Field([], max_length=60)

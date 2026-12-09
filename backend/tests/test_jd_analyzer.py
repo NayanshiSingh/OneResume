@@ -90,6 +90,18 @@ class TestAnalyzeModes:
         assert result.mode == "basic"
         assert any("AI analysis failed" in w for w in result.warnings)
 
+    def test_company_comes_from_the_llm_and_is_asked_for_when_missing(self, monkeypatch, sample_jd_text):
+        assert any("Add the company name" in w for w in analyze_jd(sample_jd_text).warnings)
+
+        monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-key")
+        extraction = jd_analyzer._JDExtraction(role_title="Backend Engineer", company="Acme Payments", experience_level="mid",
+                                               must_have_skills=["Python", "SQL"], nice_to_have_skills=[], keywords=[],
+                                               role_category="Software Engineering")
+        monkeypatch.setattr(jd_analyzer, "generate_json", lambda prompt, schema, purpose: extraction)
+        result = analyze_jd(sample_jd_text)
+        assert result.data.company == "Acme Payments"
+        assert not any("company" in w for w in result.warnings)
+
     def test_gemini_never_sees_injected_text(self, monkeypatch):
         seen = []
         monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-key")
