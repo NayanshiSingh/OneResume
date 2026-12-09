@@ -89,7 +89,9 @@ class TestBuilding:
         assert result["matching_mode"] == "basic"
         assert any("Semantic matching failed" in w for w in result["warnings"])
 
-    def test_not_found_requirements_show_the_closest_bullets_by_meaning(self, client, db, monkeypatch):
+    def test_related_evidence_needs_a_shared_word_even_with_embeddings_on(self, client, db, monkeypatch):
+        # Nearest-by-meaning bullets were misleading in live tests (Kafka matched a jQuery bullet),
+        # so only entries that share a real word with the requirement are listed as considered.
         def orchestration_embedder(texts):
             return [[1.0, 0.0] if any(w in t.lower() for w in ("kubernetes", "ecs")) else [0.0, 1.0] for t in texts]
 
@@ -98,11 +100,14 @@ class TestBuilding:
         client.post("/api/profile/experience", json={"company": "Acme", "role": "Engineer", "bullets": [
             {"bullet_text": "Built Python services for billing"},
             {"bullet_text": "Deployed services on AWS ECS with Fargate"},
+            {"bullet_text": "Set up CI pipelines in GitHub Actions"},
         ]})
-        result = make_draft(client, db, "Backend Engineer\nRequirements\n- Python\n- Kubernetes")
-        kubernetes = next(c for c in result["coverage"] if c["requirement"] == "Kubernetes")
-        assert kubernetes["label"] == "not_found"
-        assert kubernetes["related"][0]["text"] == "Deployed services on AWS ECS with Fargate"
+        result = make_draft(client, db, "Backend Engineer\nRequirements\n- Python\n- Kubernetes\n- CI/CD pipelines")
+        assert result["matching_mode"] == "ai"
+        by_requirement = {c["requirement"]: c for c in result["coverage"]}
+        assert by_requirement["Kubernetes"]["label"] == "not_found"
+        assert by_requirement["Kubernetes"]["related"] == []
+        assert [e["text"] for e in by_requirement["CI/CD"]["related"]] == ["Set up CI pipelines in GitHub Actions"]
 
     def test_profile_and_review_warnings(self, client, db, sample_jd_text):
         client.post("/api/profile/skills", json={"skill_name": "Docker"})
