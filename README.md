@@ -298,7 +298,7 @@ graph TD
 | Review and approval | `draft_service.py` | Accepting a suggestion or editing creates a new revision and clears approval; accepted and edited bullets are listed at approval |
 | Length check | `GET /api/drafts/{id}/layout` | Renders the current revision to count pages; when it overflows, suggests bullets to hide, starting with ones that support no requirement |
 | Export | `resume_assembler.py`, `pdf_renderer.py`, `export_service.py`, `output_check.py` | Only the approved revision is exported, once per revision, as a new resume version. Each file is read back and must contain every heading, entry, and bullet in order; a format that fails is not offered. Page overflow is recorded as a warning |
-| History | `version_service.py` | Each version keeps the exact content it was exported from: compare two versions, restore one as a new draft, or record when it was sent. Downloads are checked against the stored checksum |
+| History | `version_service.py` | Versions are numbered per role and company (the company comes from the posting or the review form). Each version keeps the exact content it was exported from: compare two versions, restore one as a new draft, or record when it was sent. Downloads are checked against the stored checksum |
 
 Without API keys every step still works in a clearly labelled basic mode.
 

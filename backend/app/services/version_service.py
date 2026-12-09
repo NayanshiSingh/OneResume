@@ -59,7 +59,7 @@ def restore(db: Session, user: User, resume: Resume) -> Draft:
         record = JDAnalysisRepo.get_owned(db, user.id, resume.jd_id)
         coverage = [m.to_dict() for m in evidence_service.coverage(profile_service.get_profile(db, user), structured(record))]
     draft = Draft(
-        profile_id=resume.profile_id, jd_id=resume.jd_id, job_title=resume.job_title,
+        profile_id=resume.profile_id, jd_id=resume.jd_id, job_title=resume.job_title, company=resume.company,
         page_target=source.page_target if source else 1,
         matching_mode=source.matching_mode if source else "basic",
         content=resume.content_snapshot, coverage=json.dumps(coverage),

@@ -125,7 +125,7 @@ def build_draft(db: Session, user: User, jd_id: str, page_target: int) -> Draft:
     content = select_content(profile, jd, jd_embedding, coverage, page_target)
     warnings += rewrite_service.add_suggestions(content, jd, [s.skill_name for s in profile.skills])
     draft = Draft(
-        profile_id=profile.id, jd_id=record.id, job_title=jd.role_title or "Untitled role",
+        profile_id=profile.id, jd_id=record.id, job_title=jd.role_title or "Untitled role", company=jd.company.strip(),
         page_target=page_target, matching_mode=mode,
         content=json.dumps(content),
         coverage=json.dumps([m.to_dict() for m in coverage]),
@@ -195,7 +195,8 @@ def view(draft: Draft) -> dict:
 
     exported = next((r.id for r in draft.resumes if r.draft_revision == draft.revision), None)
     return {
-        "id": draft.id, "jd_id": draft.jd_id, "job_title": draft.job_title, "page_target": draft.page_target,
+        "id": draft.id, "jd_id": draft.jd_id, "job_title": draft.job_title, "company": draft.company,
+        "page_target": draft.page_target,
         "matching_mode": draft.matching_mode, "status": draft.status, "revision": draft.revision,
         "approved_revision": draft.approved_revision, "created_at": draft.created_at, "updated_at": draft.updated_at,
         "content": content, "coverage": coverage, "warnings": json.loads(draft.warnings),
@@ -287,7 +288,8 @@ def export(db: Session, user: User, draft_id: str) -> Resume:
         return existing
 
     resume_data = assemble_resume(json.loads(draft.content), draft.job_title)
-    resume = create_resume_record(db, draft.profile_id, draft.jd_id, draft.job_title, draft.id, draft.revision)
+    resume = create_resume_record(db, draft.profile_id, draft.jd_id, draft.job_title, draft.company,
+                                  draft.id, draft.revision)
     resume.content_snapshot = draft.content
     render_and_store(db, user, resume, resume_data, draft.page_target)
     for section in resume_to_sections_json(resume_data):

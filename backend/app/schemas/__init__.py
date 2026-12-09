@@ -310,6 +310,7 @@ SkillTerm = Annotated[str, Field(min_length=1, max_length=200)]
 
 class JDStructured(BaseModel):
     role_title: str = Field("", max_length=255)
+    company: str = Field("", max_length=255)
     experience_level: str = Field("", max_length=50)
     must_have_skills: list[SkillTerm] = Field([], max_length=60)
     nice_to_have_skills: list[SkillTerm] = Field([], max_length=60)
@@ -382,6 +383,7 @@ class ResumeOut(BaseModel):
     jd_id: Optional[str] = None
     draft_id: Optional[str] = None
     job_title: str
+    company: str = ""
     version: int
     formats: list[str] = []
     pdf_pages: Optional[int] = None
@@ -472,6 +474,7 @@ class DraftSummary(BaseModel):
     id: str
     jd_id: Optional[str] = None
     job_title: str
+    company: str = ""
     status: str
     revision: int
     matching_mode: str
