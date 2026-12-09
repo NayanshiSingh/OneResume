@@ -34,10 +34,18 @@ dev = [
     "pytest-asyncio>=0.23.0",
     "httpx>=0.25.0",
     "pytest-cov>=4.1.0",
+    "ruff>=0.17.6,<0.18",
 ]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
