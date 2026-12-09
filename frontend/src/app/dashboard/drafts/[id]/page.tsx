@@ -207,7 +207,7 @@ export default function DraftReviewPage({ params }: { params: Promise<{ id: stri
                 <span className="mono-label">DASHBOARD / DRAFTS / REVIEW</span>
                 <h1 className={`headline ${styles.pageTitle}`}>{draft.job_title}</h1>
                 <p className="body-text" style={{ marginTop: 8 }}>
-                    Revision {draft.revision} · {draft.page_target} page target · wording is your own unless you edit it here.
+                    {draft.company && <>{draft.company} · </>}Revision {draft.revision} · {draft.page_target} page target · wording is your own unless you edit it here.
                 </p>
             </div>
 

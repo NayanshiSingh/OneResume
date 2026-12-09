@@ -121,9 +121,16 @@ export default function AnalyzePage() {
                 <div className={styles.results}>
                     <span className="label">2 · CHECK_THE_REQUIREMENTS</span>
                     <Notices mode={analysis.analysis_mode} warnings={analysis.warnings} />
-                    <div className="form-group">
-                        <label className="label">ROLE_TITLE</label>
-                        <input className="input" value={review.role_title} onChange={(e) => setReview({ ...review, role_title: e.target.value })} />
+                    <div className={styles.skillsSection}>
+                        <div className="form-group">
+                            <label className="label">ROLE_TITLE</label>
+                            <input className="input" value={review.role_title} onChange={(e) => setReview({ ...review, role_title: e.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label className="label">COMPANY</label>
+                            <input className="input" value={review.company} placeholder="Not found in the posting. Add it to tell versions apart."
+                                onChange={(e) => setReview({ ...review, company: e.target.value })} />
+                        </div>
                     </div>
                     <div className={styles.skillsSection}>
                         <RequirementList title="REQUIRED" items={review.must_have_skills}
