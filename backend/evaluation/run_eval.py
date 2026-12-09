@@ -11,6 +11,10 @@ database. Live runs call the configured LLM (JD analysis, rewrite, rewrite
 check) and Pinecone (embeddings) using the keys in backend/.env, wait out
 short rate limits, and stop early if the LLM cost passes --max-cost.
 
+Each task's draft is also approved and exported, so the report includes
+generation and export latency and whether both formats passed the read-back
+check within the page target.
+
 Writes results/<timestamp>.json and results/<timestamp>-calibration.md.
 """
 
@@ -18,6 +22,7 @@ import argparse
 import json
 import logging
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -104,13 +109,24 @@ def evaluate_task(db, task: dict, jd: dict, user, ids: dict) -> dict:
     record.reviewed_at = utcnow()
     db.commit()
 
+    started = time.perf_counter()
     draft: Draft = draft_service.build_draft(db, user, record.id, 1)
+    generation_seconds = time.perf_counter() - started
     view = draft_service.view(draft)
+
+    draft_service.approve(db, user, draft.id, draft.revision)
+    started = time.perf_counter()
+    resume = draft_service.export(db, user, draft.id)
+    export_seconds = time.perf_counter() - started
+    pdf_pages = next((a.page_count for a in resume.artifacts if a.format == "pdf"), None)
+    export = scoring.export_check([a.format for a in resume.artifacts], pdf_pages, draft.page_target, json.loads(resume.warnings))
     content = view["content"]
     reverse = {v: k for k, v in ids.items()}
     return {
         "task": task["id"], "persona": task["persona"], "jd": task["jd"], "purpose": task["purpose"],
         "matching_mode": draft.matching_mode, "warnings": view["warnings"],
+        "timing": {"generation_seconds": round(generation_seconds, 3), "export_seconds": round(export_seconds, 3)},
+        "export": export,
         "labels": scoring.label_agreement(task, view["coverage"], requirement_ids),
         "selection": scoring.selection(task, content, ids),
         "suggestions": scoring.suggestion_counts(content),
@@ -150,6 +166,10 @@ def summarise(extraction: list[dict], tasks: list[dict]) -> dict:
         "suggestions_blocked": blocked,
         "blocked_reasons": dict(sorted(reasons.items(), key=lambda kv: -kv[1])),
         "factuality_violations": sum(len(t["violations"]) for t in tasks),
+        "generation_latency_seconds": scoring.latency_summary([t["timing"]["generation_seconds"] for t in tasks]),
+        "export_latency_seconds": scoring.latency_summary([t["timing"]["export_seconds"] for t in tasks]),
+        "exports_with_both_formats": f"{sum(t['export']['both_formats'] for t in tasks)}/{len(tasks)}",
+        "exports_within_page_target": f"{sum(t['export']['fits_page_target'] for t in tasks)}/{len(tasks)}",
         "matching_modes": sorted({t["matching_mode"] for t in tasks}),
         "llm_provider": ai_status.llm_provider_name(),
         "llm": {purpose: {"calls": u.calls, "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,

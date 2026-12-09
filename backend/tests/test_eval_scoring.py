@@ -59,3 +59,19 @@ def test_suggestion_counts_and_reason_kinds():
 def test_extraction_recall_accepts_any_alternative():
     result = scoring.extraction_recall(JD, ["Java", "Kubernetes"])
     assert (result["checked"], result["found"], result["missed"]) == (2, 1, ["R2"])
+
+
+def test_latency_summary_uses_nearest_rank():
+    seconds = [float(s) for s in range(1, 21)]  # 1..20
+    assert scoring.latency_summary(seconds) == {"count": 20, "p50": 10.0, "p95": 19.0, "max": 20.0}
+    assert scoring.latency_summary([0.4]) == {"count": 1, "p50": 0.4, "p95": 0.4, "max": 0.4}
+    assert scoring.latency_summary([])["p95"] is None
+
+
+def test_export_check_needs_both_formats_within_the_page_target():
+    ok = scoring.export_check(["pdf", "docx"], 1, 1, [])
+    assert ok["both_formats"] and ok["fits_page_target"]
+    long = scoring.export_check(["docx", "pdf"], 2, 1, ["The PDF is 2 pages; the target is 1."])
+    assert long["both_formats"] and not long["fits_page_target"]
+    no_pdf = scoring.export_check(["docx"], None, 1, ["PDF could not be rendered."])
+    assert not no_pdf["both_formats"] and not no_pdf["fits_page_target"]

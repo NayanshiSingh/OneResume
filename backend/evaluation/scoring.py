@@ -1,5 +1,6 @@
 """Scoring a built draft against a task's answer key. Pure functions, no I/O."""
 
+import math
 import re
 
 from app.services.evidence_service import contains_term, tokens
@@ -127,3 +128,26 @@ def extraction_recall(jd: dict, extracted: list[str]) -> dict:
         results.append({"requirement": req["id"], "found": hit})
     return {"checked": len(results), "found": sum(r["found"] for r in results),
             "missed": [r["requirement"] for r in results if not r["found"]]}
+
+
+def latency_summary(seconds: list[float]) -> dict:
+    """Median, 95th percentile (nearest rank), and slowest, in seconds."""
+    if not seconds:
+        return {"count": 0, "p50": None, "p95": None, "max": None}
+    ordered = sorted(seconds)
+
+    def rank(p: float) -> float:
+        return round(ordered[max(0, math.ceil(p * len(ordered)) - 1)], 3)
+
+    return {"count": len(ordered), "p50": rank(0.5), "p95": rank(0.95), "max": round(ordered[-1], 3)}
+
+
+def export_check(formats: list[str], pdf_pages: int | None, page_target: int, warnings: list[str]) -> dict:
+    """Both formats offered (each already read back against the draft) and the PDF within the page target."""
+    return {
+        "formats": sorted(formats),
+        "both_formats": set(formats) == {"pdf", "docx"},
+        "pdf_pages": pdf_pages,
+        "fits_page_target": pdf_pages is not None and pdf_pages <= page_target,
+        "warnings": warnings,
+    }
