@@ -47,6 +47,7 @@ def offline_environment(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
     monkeypatch.setattr(settings, "LLM_API_KEY", "")
     monkeypatch.setattr(settings, "PINECONE_API_KEY", "")
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
     monkeypatch.setattr(settings, "STORAGE_DIR", str(tmp_path / "storage"))
     monkeypatch.setattr(embedding_service, "_embed_batch", fake_embed_batch)
     monkeypatch.setattr(llm_client, "_generate", _no_live_llm)

@@ -306,21 +306,38 @@ Without API keys every step still works in a clearly labelled basic mode.
 
 ## 🚀 Getting Started
 
-### Prerequisites
+### Quick start with Docker (recommended)
+
+Needs only [Docker](https://docs.docker.com/get-docker/). This runs PostgreSQL, the API, the background worker, and the web app:
+
+```bash
+git clone https://github.com/NayanshiSingh/OneResume.git
+cd OneResume
+cp backend/.env.example backend/.env   # optional: add LLM and Pinecone keys here
+docker compose up --build
+```
+
+Open `http://localhost:3000`. The API applies database migrations when it starts, and generated files are kept in the `oneresume-storage` volume. Without keys, every feature works in a clearly labelled basic mode. To stop it, run `docker compose down`; add `-v` only if you also want to delete the database and files.
+
+When you deploy behind HTTPS on your own domain, set `COOKIE_SECURE=true`, `ALLOWED_ORIGINS=["https://your-domain"]`, and `APP_BASE_URL=https://your-domain` in `backend/.env`.
+
+### Manual setup (for development)
+
+#### Prerequisites
 
 - **Python** 3.12 (tested; [uv](https://docs.astral.sh/uv/) installs it in one command)
-- **Node.js** ≥ 18
+- **Node.js** ≥ 20.9 (Next.js 16)
 - **Docker** (for PostgreSQL)
 - **pango** for PDF export (`brew install pango` on macOS, `apt install libpango-1.0-0 libpangoft2-1.0-0` on Debian/Ubuntu)
 
-### 1. Clone the Repository
+#### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/NayanshiSingh/OneResume.git
 cd OneResume
 ```
 
-### 2. Backend Setup
+#### 2. Backend Setup
 
 ```bash
 cd backend
@@ -347,7 +364,7 @@ DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uvicorn app.main:app --reload --por
 DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python -m app.worker
 ```
 
-### 3. Frontend Setup
+#### 3. Frontend Setup
 
 ```bash
 cd frontend
@@ -363,9 +380,9 @@ Open `http://localhost:3000`. Next.js proxies `/api/*` to the backend (`BACKEND_
 
 Without an LLM key (`GEMINI_API_KEY`, or `LLM_API_KEY` with `LLM_PROVIDER=openai_compatible`), resume import and JD analysis use rule-based parsing and drafts get no suggestions. Without `PINECONE_API_KEY`, drafts use exact-word matching. Both are labelled "basic mode" in the app; nothing is downgraded silently. Drafts always keep your own wording.
 
-Password reset emails are written to the backend log in development.
+Password reset emails are written to the backend log until you set `SMTP_HOST` (any SMTP provider works; see Configuration).
 
-### 4. API Documentation
+#### 4. API Documentation
 
 With the backend running, visit:
 - **Swagger UI**: [http://localhost:8000/docs](http://localhost:8000/docs)
@@ -391,7 +408,7 @@ pytest tests/test_jd_analyzer.py
 pytest tests/test_integration.py
 ```
 
-**Evaluation set (live):** `python -m evaluation.run_eval` loads the 8 synthetic personas into a throwaway in-memory database, checks JD extraction on the 20 job descriptions, builds the 35 task drafts with real embeddings and suggestions, and scores them against the answer key (evidence labels, must-include and should-omit entries, and safe suggestions that introduce forbidden claims). It stops at `--max-cost` (default $1.50) and writes a JSON report plus a calibration sheet to `backend/evaluation/results/` (gitignored). Live runs wait out short rate limits (up to 2 minutes per call) instead of falling back. Use `--rpm` to stay under a per-minute request limit, `--offline` to check the harness without any API calls, and `--no-llm` for real Pinecone matching with the LLM off (selection and labels only, free). Do not use Gemini's free tier with real resumes: Google may use free-tier data to improve its products. The **Data & AI** page in the dashboard lists exactly what each provider receives.
+**Evaluation set (live):** `python -m evaluation.run_eval` loads the 8 synthetic personas into a throwaway in-memory database, checks JD extraction on the 20 job descriptions, builds the 35 task drafts with real embeddings and suggestions, and scores them against the answer key (evidence labels, must-include and should-omit entries, and safe suggestions that introduce forbidden claims). Each draft is also approved and exported, so the report includes generation and export latency (median, p95, max) and how many exports offered both formats within the page target. It stops at `--max-cost` (default $1.50) and writes a JSON report plus a calibration sheet to `backend/evaluation/results/` (gitignored). Live runs wait out short rate limits (up to 2 minutes per call) instead of falling back. Use `--rpm` to stay under a per-minute request limit, `--offline` to check the harness without any API calls, and `--no-llm` for real Pinecone matching with the LLM off (selection and labels only, free). Do not use Gemini's free tier with real resumes: Google may use free-tier data to improve its products. The **Data & AI** page in the dashboard lists exactly what each provider receives.
 
 **Test Suite Coverage:**
 
@@ -487,6 +504,10 @@ All configuration is managed via environment variables (loaded from `.env`):
 | `ALLOWED_ORIGINS` | `["http://localhost:3000"]` | Origins allowed to make state-changing requests |
 | `APP_BASE_URL` | `http://localhost:3000` | Used to build password reset links |
 | `PASSWORD_RESET_TTL_MINUTES` | `30` | Reset link lifetime |
+| `SMTP_HOST` / `SMTP_PORT` | — / `587` | Mail server for password reset emails; empty writes emails to the log |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP login (leave the username empty for servers without login) |
+| `SMTP_FROM` | `OneResume <no-reply@oneresume.local>` | Sender address |
+| `SMTP_SECURITY` | `starttls` | `starttls` (port 587), `ssl` (port 465), or `none` |
 | `DAILY_JD_ANALYSES` / `DAILY_RESUME_IMPORTS` / `DAILY_DRAFTS` | `30` / `10` / `30` | Per-user limits over a rolling 24 hours; over the limit returns 429 with `Retry-After` |
 | `LOGIN_FAILURE_LIMIT` / `LOGIN_FAILURE_WINDOW_MINUTES` | `10` / `15` | Failed sign-ins per email before sign-in is paused (applies whether or not the account exists) |
 | `RESET_REQUESTS_PER_HOUR` | `3` | Reset emails per address per hour; extra requests get the same response but send nothing |

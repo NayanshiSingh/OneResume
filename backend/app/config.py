@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     APP_BASE_URL: str = "http://localhost:3000"
     PASSWORD_RESET_TTL_MINUTES: int = 30
 
+    # ── Outgoing email (password resets) ──────────────────────
+    # Without SMTP_HOST, emails are written to the log (development only).
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "OneResume <no-reply@oneresume.local>"
+    SMTP_SECURITY: Literal["starttls", "ssl", "none"] = "starttls"
+    SMTP_TIMEOUT_SECONDS: int = 10
+
     # ── Limits (rolling 24 hours per user unless noted) ───────
     DAILY_JD_ANALYSES: int = 30
     DAILY_RESUME_IMPORTS: int = 10
