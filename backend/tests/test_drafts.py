@@ -133,6 +133,12 @@ class TestBuilding:
         assert years["label"] == "not_found" and years["evidence"][0]["id"] == exp["id"]
         assert exp["id"] not in result["covers"]
 
+    def test_experience_dates_read_like_a_resume(self, client, db, sample_jd_text):
+        client.post("/api/profile/experience", json={"company": "Acme", "role": "Engineer", "start_date": "2022-06", "end_date": "Present",
+                                                     "bullets": [{"bullet_text": "Built Python services"}]})
+        [exp] = make_draft(client, db, sample_jd_text)["content"]["experience"]
+        assert exp["subtitle"] == "Acme | Jun 2022 – Present"
+
     def test_jd_matching_skills_come_first(self, client, db, sample_jd_text):
         for name in ["Photoshop", "Python", "Knitting", "Docker"]:
             client.post("/api/profile/skills", json={"skill_name": name})
