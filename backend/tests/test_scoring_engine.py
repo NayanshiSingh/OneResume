@@ -4,7 +4,7 @@ import pytest
 from app.services.scoring_engine import (
     compute_recency_weight, compute_keyword_bonus,
     compute_skill_importance, score_bullet, score_section,
-    SECTION_PRIORITY, SKILL_IMPORTANCE, KEYWORD_BONUS,
+    SKILL_IMPORTANCE,
 )
 from app.domain.resume_draft import JDData
 
