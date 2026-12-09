@@ -89,6 +89,21 @@ class TestBuilding:
         assert result["matching_mode"] == "basic"
         assert any("Semantic matching failed" in w for w in result["warnings"])
 
+    def test_not_found_requirements_show_the_closest_bullets_by_meaning(self, client, db, monkeypatch):
+        def orchestration_embedder(texts):
+            return [[1.0, 0.0] if any(w in t.lower() for w in ("kubernetes", "ecs")) else [0.0, 1.0] for t in texts]
+
+        monkeypatch.setattr(settings, "PINECONE_API_KEY", "test-key")
+        monkeypatch.setattr(embedding_service, "_embed_batch", orchestration_embedder)
+        client.post("/api/profile/experience", json={"company": "Acme", "role": "Engineer", "bullets": [
+            {"bullet_text": "Built Python services for billing"},
+            {"bullet_text": "Deployed services on AWS ECS with Fargate"},
+        ]})
+        result = make_draft(client, db, "Backend Engineer\nRequirements\n- Python\n- Kubernetes")
+        kubernetes = next(c for c in result["coverage"] if c["requirement"] == "Kubernetes")
+        assert kubernetes["label"] == "not_found"
+        assert kubernetes["related"][0]["text"] == "Deployed services on AWS ECS with Fargate"
+
     def test_profile_and_review_warnings(self, client, db, sample_jd_text):
         client.post("/api/profile/skills", json={"skill_name": "Docker"})
         warnings = make_draft(client, db, sample_jd_text)["warnings"]
