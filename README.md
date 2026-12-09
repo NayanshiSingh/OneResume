@@ -253,6 +253,19 @@ Without API keys every step still works in a clearly labelled basic mode.
 
 ---
 
+## 📚 Documentation
+
+| Document | What it covers |
+|---|---|
+| [User manual](docs/user_manual.md) | Every step of the app, with screenshots |
+| [Installation and deployment](docs/installation.md) | Docker, manual setup, configuration, deploying for other people |
+| [Architecture](docs/architecture.md) | System, data flow, sequence, and state diagrams; modules; data model; security |
+| [Test plan](docs/testing.md) | Strategy, tools, and 37 test cases mapped to automated tests |
+| [Evaluation results](docs/evaluation/results.md) | Live run against the release gates |
+| [Evaluation design](docs/evaluation/) | Scope, assumptions, rubric, personas, and journey review |
+
+---
+
 ## 🚀 Getting Started
 
 ### Quick start with Docker (recommended)
