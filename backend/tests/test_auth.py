@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from app.models.user import PasswordResetToken, User, UserSession
 from app.clock import utcnow
-from app.services import auth_service, mailer
+from app.services import mailer
 from tests.conftest import TEST_PASSWORD, signup
 
 

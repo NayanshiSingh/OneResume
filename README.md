@@ -291,14 +291,14 @@ graph TD
 |---|---|---|
 | Analysis | `jd_analyzer.py`, `jd_service.py` | Gemini extracts requirements; without a key (or on failure) a rule-based analysis runs and is labelled basic. Text aimed at AI tools ("ignore previous instructions") is removed and flagged |
 | Review | `PUT /api/jd/{id}` | The user's corrected requirements replace the analysis |
-| Coverage | `evidence_service.py` | Token-aware matching labels each requirement: *supported* (an experience, project, education, certification, or achievement mentions it), *needs confirmation* (only the skills list does), or *not found*. Java never matches JavaScript; C never matches C# |
+| Coverage | `evidence_service.py` | Token-aware matching labels each requirement: *supported* (an experience, project, education, certification, or achievement mentions it), *needs confirmation* (only the skills list does), or *not found*. Java never matches JavaScript; C never matches C#. Years requirements ("3+ years of backend") are counted from the dates of jobs that mention the topic, overlaps once, and are at most *needs confirmation*. Not-found requirements list what was considered (closest bullets by meaning when Pinecone is on) |
 | Draft job | `job_service.py`, `app/worker.py` | A database-backed job with an idempotency key; the worker builds the draft and failed jobs can be retried |
 | Selection | `relevance_selector.py`, `scoring_engine.py` | Every entry is kept so it can be restored; scores decide what starts included. Entries keep profile order; wording is the user's own. Embeddings are used when Pinecone is configured, otherwise labelled exact-word matching |
 | Suggestions | `rewrite_service.py`, `claim_checks.py` | Each included bullet may get a suggestion; rule checks and a second Gemini call decide whether it is offered (safe) or blocked, with reasons |
 | Review and approval | `draft_service.py` | Accepting a suggestion or editing creates a new revision and clears approval; accepted and edited bullets are listed at approval |
 | Length check | `GET /api/drafts/{id}/layout` | Renders the current revision to count pages; when it overflows, suggests bullets to hide, starting with ones that support no requirement |
 | Export | `resume_assembler.py`, `pdf_renderer.py`, `export_service.py`, `output_check.py` | Only the approved revision is exported, once per revision, as a new resume version. Each file is read back and must contain every heading, entry, and bullet in order; a format that fails is not offered. Page overflow is recorded as a warning |
-| History | `version_service.py` | Each version keeps the exact content it was exported from: compare two versions, restore one as a new draft, or record when it was sent. Downloads are checked against the stored checksum |
+| History | `version_service.py` | Versions are numbered per role and company (the company comes from the posting or the review form). Each version keeps the exact content it was exported from: compare two versions, restore one as a new draft, or record when it was sent. Downloads are checked against the stored checksum |
 
 Without API keys every step still works in a clearly labelled basic mode.
 
@@ -380,7 +380,7 @@ Open `http://localhost:3000`. Next.js proxies `/api/*` to the backend (`BACKEND_
 
 Without an LLM key (`GEMINI_API_KEY`, or `LLM_API_KEY` with `LLM_PROVIDER=openai_compatible`), resume import and JD analysis use rule-based parsing and drafts get no suggestions. Without `PINECONE_API_KEY`, drafts use exact-word matching. Both are labelled "basic mode" in the app; nothing is downgraded silently. Drafts always keep your own wording.
 
-Password reset emails are written to the backend log in development.
+Password reset emails are written to the backend log until you set `SMTP_HOST` (any SMTP provider works; see Configuration).
 
 #### 4. API Documentation
 
@@ -453,9 +453,9 @@ pytest tests/test_integration.py
 | `POST` / `PATCH` / `DELETE` / `PUT` | `/api/profile/{experience\|projects}/…/bullets` | Add, edit, remove, and reorder bullets |
 | `POST` | `/api/jd/analyze` | Submit and analyze a job description |
 | `POST` | `/api/profile/import` → `/api/profile/import/apply` | Preview an uploaded PDF/DOCX, then save the reviewed result |
-| `GET` | `/api/profile/checks` | Optional suggestions: vague or short bullets (with questions to answer), missing contact details, missing graduation month, skills listed without evidence |
+| `GET` | `/api/profile/checks` | Optional suggestions: vague or short bullets (with questions to answer), missing contact details, dates that end before they start, end in the future, or can't be read (never gaps), missing graduation month, skills listed without evidence |
 | `PUT` | `/api/jd/{id}` | Save reviewed requirements |
-| `GET` | `/api/jd/{id}/coverage` | Evidence label for each requirement |
+| `GET` | `/api/jd/{id}/coverage` | Evidence label for each requirement, with counted jobs for years requirements and related evidence for not-found ones |
 | `POST` | `/api/drafts` | Queue a draft (returns a job; poll `GET /api/jobs/{id}`) |
 | `GET` / `PATCH` / `DELETE` | `/api/drafts/{id}` | Read, edit (include, pin, edit or revert bullets), or delete a draft |
 | `POST` | `/api/drafts/{id}/approve` / `export` | Approve the current revision, then export it |
@@ -504,6 +504,10 @@ All configuration is managed via environment variables (loaded from `.env`):
 | `ALLOWED_ORIGINS` | `["http://localhost:3000"]` | Origins allowed to make state-changing requests |
 | `APP_BASE_URL` | `http://localhost:3000` | Used to build password reset links |
 | `PASSWORD_RESET_TTL_MINUTES` | `30` | Reset link lifetime |
+| `SMTP_HOST` / `SMTP_PORT` | — / `587` | Mail server for password reset emails; empty writes emails to the log |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP login (leave the username empty for servers without login) |
+| `SMTP_FROM` | `OneResume <no-reply@oneresume.local>` | Sender address |
+| `SMTP_SECURITY` | `starttls` | `starttls` (port 587), `ssl` (port 465), or `none` |
 | `DAILY_JD_ANALYSES` / `DAILY_RESUME_IMPORTS` / `DAILY_DRAFTS` | `30` / `10` / `30` | Per-user limits over a rolling 24 hours; over the limit returns 429 with `Retry-After` |
 | `LOGIN_FAILURE_LIMIT` / `LOGIN_FAILURE_WINDOW_MINUTES` | `10` / `15` | Failed sign-ins per email before sign-in is paused (applies whether or not the account exists) |
 | `RESET_REQUESTS_PER_HOUR` | `3` | Reset emails per address per hour; extra requests get the same response but send nothing |

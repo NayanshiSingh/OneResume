@@ -47,9 +47,9 @@ class JDAnalysisRepo:
 
 class ResumeRepo:
     @staticmethod
-    def create(db: Session, profile_id: str, jd_id: str | None, job_title: str, version: int,
+    def create(db: Session, profile_id: str, jd_id: str | None, job_title: str, company: str, version: int,
                draft_id: str, draft_revision: int) -> Resume:
-        resume = Resume(profile_id=profile_id, jd_id=jd_id, job_title=job_title, version=version,
+        resume = Resume(profile_id=profile_id, jd_id=jd_id, job_title=job_title, company=company, version=version,
                         draft_id=draft_id, draft_revision=draft_revision)
         db.add(resume)
         db.commit()
@@ -72,10 +72,11 @@ class ResumeRepo:
         return ResumeRepo._owned_query(db, user_id).order_by(Resume.created_at.desc()).all()
 
     @staticmethod
-    def get_next_version(db: Session, profile_id: str, job_title: str) -> int:
+    def get_next_version(db: Session, profile_id: str, job_title: str, company: str) -> int:
         latest = db.query(func.max(Resume.version)).filter(
             Resume.profile_id == profile_id,
             Resume.job_title == job_title,
+            Resume.company == company,
         ).scalar()
         return (latest or 0) + 1
 

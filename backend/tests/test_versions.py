@@ -3,7 +3,7 @@
 import pytest
 
 from app.models.resume import ExportArtifact
-from app.services import draft_service, export_service
+from app.services import draft_service, export_service, job_service
 from tests.conftest import fill_profile, make_draft, signup
 
 try:
@@ -170,3 +170,32 @@ class TestLayout:
 
         monkeypatch.setattr(draft_service, "render_resume_pdf", broken)
         assert client.get(f"/api/drafts/{draft['id']}/layout").json()["available"] is False
+
+
+def _export_for(client, db, jd_text, company, key):
+    jd = client.post("/api/jd/analyze", json={"raw_text": jd_text}).json()
+    client.put(f"/api/jd/{jd['id']}", json={**jd["structured_data"], "role_title": "Backend Engineer", "company": company})
+    job = client.post("/api/drafts", json={"jd_id": jd["id"], "page_target": 1, "idempotency_key": key}).json()
+    assert job_service.process_next(db)
+    draft_id = client.get(f"/api/jobs/{job['id']}").json()["result_id"]
+    draft = client.get(f"/api/drafts/{draft_id}").json()
+    assert draft["company"] == company
+    return _approve_and_export(client, draft)
+
+
+class TestCompanies:
+    def test_versions_are_numbered_per_role_and_company(self, client, db, strong_fit_profile_data, sample_jd_text):
+        fill_profile(client, strong_fit_profile_data)
+        acme = _export_for(client, db, sample_jd_text, "Acme", "a1")
+        beta = _export_for(client, db, sample_jd_text, "Beta", "b1")
+        acme_again = _export_for(client, db, sample_jd_text, "Acme", "a2")
+        assert [(r["company"], r["version"]) for r in (acme, beta, acme_again)] == [("Acme", 1), ("Beta", 1), ("Acme", 2)]
+
+        resp = client.get(f"/api/resumes/{acme_again['id']}/download?format=docx")
+        assert 'filename="Acme_Backend_Engineer_v2.docx"' in resp.headers["content-disposition"]
+
+    def test_restored_draft_keeps_the_company(self, client, db, strong_fit_profile_data, sample_jd_text):
+        fill_profile(client, strong_fit_profile_data)
+        resume = _export_for(client, db, sample_jd_text, "Acme", "a1")
+        restored = client.post(f"/api/resumes/{resume['id']}/restore").json()
+        assert client.get(f"/api/drafts/{restored['id']}").json()["company"] == "Acme"
