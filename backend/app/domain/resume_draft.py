@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 class JDData:
     """Structured job description data."""
     role_title: str = ""
+    company: str = ""
     experience_level: str = ""
     must_have_skills: list[str] = field(default_factory=list)
     nice_to_have_skills: list[str] = field(default_factory=list)

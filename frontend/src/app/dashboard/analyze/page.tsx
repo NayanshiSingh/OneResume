@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Plus, Search, Sparkles, X } from "lucide-react";
+import { CoverageDetail } from "@/components/CoverageDetail";
 import { EvidenceBadge, Notices } from "@/components/Notices";
 import { draftsApi, jdApi, jobsApi, type CoverageItem, type JDAnalysis, type JDStructured, type Job } from "@/lib/api";
 import styles from "./page.module.css";
@@ -121,9 +122,16 @@ export default function AnalyzePage() {
                 <div className={styles.results}>
                     <span className="label">2 · CHECK_THE_REQUIREMENTS</span>
                     <Notices mode={analysis.analysis_mode} warnings={analysis.warnings} />
-                    <div className="form-group">
-                        <label className="label">ROLE_TITLE</label>
-                        <input className="input" value={review.role_title} onChange={(e) => setReview({ ...review, role_title: e.target.value })} />
+                    <div className={styles.skillsSection}>
+                        <div className="form-group">
+                            <label className="label">ROLE_TITLE</label>
+                            <input className="input" value={review.role_title} onChange={(e) => setReview({ ...review, role_title: e.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label className="label">COMPANY</label>
+                            <input className="input" value={review.company} placeholder="Not found in the posting. Add it to tell versions apart."
+                                onChange={(e) => setReview({ ...review, company: e.target.value })} />
+                        </div>
                     </div>
                     <div className={styles.skillsSection}>
                         <RequirementList title="REQUIRED" items={review.must_have_skills}
@@ -149,9 +157,7 @@ export default function AnalyzePage() {
                                     <span className="mono-label"> {item.importance === "required" ? "REQUIRED" : "PREFERRED"}</span>
                                 </span>
                                 <EvidenceBadge label={item.label} />
-                                <span className={styles.coverageEvidence}>
-                                    {item.label === "needs_confirmation" ? "Only in your skills list." : item.evidence[0]?.text ?? "No evidence in your profile."}
-                                </span>
+                                <span className={styles.coverageEvidence}><CoverageDetail item={item} /></span>
                             </div>
                         ))}
                     </div>

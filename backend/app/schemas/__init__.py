@@ -310,6 +310,7 @@ SkillTerm = Annotated[str, Field(min_length=1, max_length=200)]
 
 class JDStructured(BaseModel):
     role_title: str = Field("", max_length=255)
+    company: str = Field("", max_length=255)
     experience_level: str = Field("", max_length=50)
     must_have_skills: list[SkillTerm] = Field([], max_length=60)
     nice_to_have_skills: list[SkillTerm] = Field([], max_length=60)
@@ -332,11 +333,27 @@ class EvidenceOut(BaseModel):
     text: str
 
 
+class CountedEntry(BaseModel):
+    id: str
+    title: str
+    months: Optional[int] = None
+
+
+class YearsOut(BaseModel):
+    required: float
+    total_months: int
+    counted: list[CountedEntry]
+    unreadable: list[CountedEntry]
+    matched_on: list[str]
+
+
 class CoverageItem(BaseModel):
     requirement: str
     importance: str
     label: str
     evidence: list[EvidenceOut]
+    related: list[EvidenceOut] = []
+    years: Optional[YearsOut] = None
 
 
 class ProfileCheck(BaseModel):
@@ -366,6 +383,7 @@ class ResumeOut(BaseModel):
     jd_id: Optional[str] = None
     draft_id: Optional[str] = None
     job_title: str
+    company: str = ""
     version: int
     formats: list[str] = []
     pdf_pages: Optional[int] = None
@@ -456,6 +474,7 @@ class DraftSummary(BaseModel):
     id: str
     jd_id: Optional[str] = None
     job_title: str
+    company: str = ""
     status: str
     revision: int
     matching_mode: str
@@ -485,3 +504,4 @@ class DraftOut(DraftSummary):
     edited_bullets: list[EditedBullet]
     accepted_suggestions: list[EditedBullet]
     exported_resume_id: Optional[str] = None
+    covers: dict[str, list[str]] = {}

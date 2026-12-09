@@ -145,6 +145,7 @@ export type FieldValues = Record<string, string | number | null>;
 
 export interface JDStructured {
     role_title: string;
+    company: string;
     experience_level: string;
     must_have_skills: string[];
     nice_to_have_skills: string[];
@@ -165,15 +166,31 @@ export interface JDAnalysis {
 
 export type EvidenceLabel = "supported" | "needs_confirmation" | "not_found";
 
+export interface EvidenceRef {
+    id: string;
+    kind: string;
+    text: string;
+}
+
+export interface YearsCount {
+    required: number;
+    total_months: number;
+    counted: { id: string; title: string; months?: number | null }[];
+    unreadable: { id: string; title: string }[];
+    matched_on: string[];
+}
+
 export interface CoverageItem {
     requirement: string;
     importance: "required" | "preferred";
     label: EvidenceLabel;
-    evidence: { id: string; kind: string; text: string }[];
+    evidence: EvidenceRef[];
+    related: EvidenceRef[];
+    years?: YearsCount | null;
 }
 
 export interface ProfileCheck {
-    kind: "contact" | "empty" | "graduation_month" | "vague_bullet" | "listed_only_skills";
+    kind: "contact" | "empty" | "dates" | "graduation_month" | "vague_bullet" | "listed_only_skills";
     severity: "warning" | "info";
     message: string;
     section?: string | null;
@@ -270,6 +287,7 @@ export interface DraftSummary {
     id: string;
     jd_id?: string | null;
     job_title: string;
+    company: string;
     status: "draft" | "approved";
     revision: number;
     matching_mode: AIMode;
@@ -294,6 +312,7 @@ export interface Draft extends DraftSummary {
     edited_bullets: ChangedBullet[];
     accepted_suggestions: ChangedBullet[];
     exported_resume_id?: string | null;
+    covers: Record<string, string[]>;
 }
 
 export type ExportFormat = "pdf" | "docx";
@@ -303,6 +322,7 @@ export interface Resume {
     jd_id?: string | null;
     draft_id?: string | null;
     job_title: string;
+    company: string;
     version: number;
     formats: ExportFormat[];
     pdf_pages?: number | null;

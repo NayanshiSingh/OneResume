@@ -1,7 +1,5 @@
 """Unit tests for Embedding Service."""
 
-import pytest
-import json
 
 
 class TestEmbeddingService:

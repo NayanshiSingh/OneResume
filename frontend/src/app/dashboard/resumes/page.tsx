@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, FileText, GitCompare, RotateCcw, Send, Trash2 } from "lucide-react";
 import { resumesApi, type Resume, type VersionComparison } from "@/lib/api";
+import { roleLabel } from "@/lib/format";
 import styles from "./page.module.css";
 
 const CHANGE_LABELS: Record<VersionComparison["changes"][number]["kind"], string> = {
@@ -19,9 +20,10 @@ function formatDate(d: string) {
     return new Date(d).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
+/** Versions are numbered per role at one company, so that is how they are grouped. */
 function groupByRole(resumes: Resume[]): [string, Resume[]][] {
     const groups = new Map<string, Resume[]>();
-    for (const r of resumes) groups.set(r.job_title, [...(groups.get(r.job_title) ?? []), r]);
+    for (const r of resumes) groups.set(roleLabel(r), [...(groups.get(roleLabel(r)) ?? []), r]);
     return [...groups.entries()].map(([title, versions]) => [title, versions.sort((a, b) => b.version - a.version)]);
 }
 
@@ -107,7 +109,7 @@ export default function ResumesPage() {
     }, []);
 
     async function remove(resume: Resume) {
-        if (!window.confirm(`Delete ${resume.job_title} v${resume.version}? This removes its files.`)) return;
+        if (!window.confirm(`Delete ${roleLabel(resume)} v${resume.version}? This removes its files.`)) return;
         try {
             await resumesApi.delete(resume.id);
             setResumes((current) => current?.filter((r) => r.id !== resume.id) ?? null);

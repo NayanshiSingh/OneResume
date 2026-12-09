@@ -21,6 +21,7 @@ router = APIRouter()
 def resume_out(resume) -> ResumeOut:
     return ResumeOut(
         id=resume.id, jd_id=resume.jd_id, draft_id=resume.draft_id, job_title=resume.job_title,
+        company=resume.company,
         version=resume.version, created_at=resume.created_at, sent_at=resume.sent_at,
         formats=sorted(a.format for a in resume.artifacts),
         pdf_pages=next((a.page_count for a in resume.artifacts if a.format == "pdf"), None),
