@@ -17,6 +17,7 @@ with no bullets is left out.
 
 from app.config import settings
 from app.domain.resume_draft import JDData
+from app.services.dates import date_range
 from app.models.profile import Profile
 from app.services.embedding_service import embedding_from_json
 from app.services.evidence_service import SUPPORTED, RequirementMatch, alternatives, contains_term, tokens
@@ -94,7 +95,7 @@ def select_content(profile: Profile, jd: JDData, jd_embedding: list[float] | Non
     experience = [
         {
             "id": exp.id, "title": exp.role,
-            "subtitle": f"{exp.company} | {exp.start_date or ''} – {exp.end_date or 'Present'}",
+            "subtitle": f"{exp.company} | {date_range(exp.start_date, exp.end_date)}",
             "score": score_section(f"{exp.role} at {exp.company} " + " ".join(b.bullet_text for b in exp.bullets),
                                    embedding_from_json(exp.experience_embedding) if jd_embedding else None,
                                    jd_embedding or [], jd, "experience", exp.end_date),
