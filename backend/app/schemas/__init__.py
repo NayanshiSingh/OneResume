@@ -501,3 +501,4 @@ class DraftOut(DraftSummary):
     edited_bullets: list[EditedBullet]
     accepted_suggestions: list[EditedBullet]
     exported_resume_id: Optional[str] = None
+    covers: dict[str, list[str]] = {}
