@@ -80,3 +80,13 @@ def test_enough_years_still_needs_confirmation():
 def test_zero_years_is_for_the_user_to_confirm():
     [match] = coverage(_profile(), JDData(must_have_skills=["0-2 years .NET development"]))
     assert match.label == NEEDS_CONFIRMATION and match.evidence == []
+
+
+def test_topic_words_share_stems_but_short_names_stay_exact():
+    profile = _profile(
+        ("Backend Engineer", "Acme", "2020-01", "2023-12", "Built Python services"),
+        ("Frontend Developer", "Beta", "2024-01", "Present", "Built JavaScript dashboards"),
+    )
+    [engineering, java] = coverage(profile, JDData(must_have_skills=["3+ years engineering experience", "2+ years Java"]))
+    assert [e.id for e in engineering.evidence] == ["exp0"]
+    assert java.evidence == [] and java.label == NOT_FOUND

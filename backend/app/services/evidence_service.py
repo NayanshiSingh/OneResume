@@ -155,6 +155,20 @@ def meaningful_tokens(text: str) -> set[str]:
     return {t for t in tokens(text) if t not in _GENERIC and not t[0].isdigit()}
 
 
+TOPIC_PREFIX_MIN = 5
+
+
+def _mentions_topic(entry_tokens: list[str], word: str) -> bool:
+    """Whole-word match, or a shared stem of 5+ letters: "engineer" counts for "engineering".
+
+    Short words must match exactly so "Java" still never counts for "JavaScript".
+    """
+    return any(
+        t == word or (min(len(t), len(word)) >= TOPIC_PREFIX_MIN and (t.startswith(word) or word.startswith(t)))
+        for t in entry_tokens
+    )
+
+
 def match_years(requirement: str, importance: str, required: float, profile) -> RequirementMatch:
     """Count experience entries that mention what the requirement is about (all entries if it doesn't say)."""
     topic = sorted(meaningful_tokens(experience_years.without_years(requirement)))
@@ -162,7 +176,7 @@ def match_years(requirement: str, importance: str, required: float, profile) -> 
     for exp in profile.experience:
         title = f"{exp.role} at {exp.company}"
         entry_tokens = tokens(" ".join([title, *(b.bullet_text for b in exp.bullets)]))
-        if not topic or any(contains_term(entry_tokens, word) for word in topic):
+        if not topic or any(_mentions_topic(entry_tokens, word) for word in topic):
             periods.append(experience_years.Period(exp.id, title, exp.start_date, exp.end_date))
             entries[exp.id] = Evidence(exp.id, "experience", title)
     years = experience_years.count(required, periods, topic)
