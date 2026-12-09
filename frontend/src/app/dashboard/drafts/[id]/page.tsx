@@ -57,7 +57,7 @@ function BulletRow({ section, entry, bullet, covers, apply }: {
                         </span>
                         <span>
                             {addedWords(bullet.original_text, suggestion.text).map((w, i) => (
-                                <span key={i}>{w.added ? <mark className={styles.added}>{w.word}</mark> : w.word} </span>
+                                <span key={i}>{w.space && " "}{w.added ? <mark className={styles.added}>{w.word}</mark> : w.word}</span>
                             ))}
                         </span>
                         {suggestion.status === "safe" ? (
