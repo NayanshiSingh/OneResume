@@ -53,3 +53,19 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
+
+  docker:
+    name: Docker (build images, smoke test the stack)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start db, backend, worker, and frontend
+        run: docker compose up --build -d --wait
+      - name: Smoke test one full journey through the web app
+        run: python3 scripts/smoke_test.py http://localhost:3000
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
