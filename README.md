@@ -436,7 +436,7 @@ pytest tests/test_integration.py
 | `POST` / `PATCH` / `DELETE` / `PUT` | `/api/profile/{experience\|projects}/…/bullets` | Add, edit, remove, and reorder bullets |
 | `POST` | `/api/jd/analyze` | Submit and analyze a job description |
 | `POST` | `/api/profile/import` → `/api/profile/import/apply` | Preview an uploaded PDF/DOCX, then save the reviewed result |
-| `GET` | `/api/profile/checks` | Optional suggestions: vague or short bullets (with questions to answer), missing contact details, missing graduation month, skills listed without evidence |
+| `GET` | `/api/profile/checks` | Optional suggestions: vague or short bullets (with questions to answer), missing contact details, dates that end before they start, end in the future, or can't be read (never gaps), missing graduation month, skills listed without evidence |
 | `PUT` | `/api/jd/{id}` | Save reviewed requirements |
 | `GET` | `/api/jd/{id}/coverage` | Evidence label for each requirement |
 | `POST` | `/api/drafts` | Queue a draft (returns a job; poll `GET /api/jobs/{id}`) |
