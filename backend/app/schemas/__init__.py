@@ -367,6 +367,7 @@ class ResumeOut(BaseModel):
     jd_id: Optional[str] = None
     draft_id: Optional[str] = None
     job_title: str
+    company: str = ""
     version: int
     formats: list[str] = []
     pdf_pages: Optional[int] = None
@@ -457,6 +458,7 @@ class DraftSummary(BaseModel):
     id: str
     jd_id: Optional[str] = None
     job_title: str
+    company: str = ""
     status: str
     revision: int
     matching_mode: str
