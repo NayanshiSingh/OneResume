@@ -1,8 +1,10 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { Check, Download, Eye, EyeOff, Pencil, Pin, PinOff, RotateCcw, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { Check, Download, Eye, EyeOff, Lock, Pencil, Pin, PinOff, RotateCcw, Sparkles, X } from "lucide-react";
 import { addedWords } from "@/lib/diff";
+import { CoverageDetail, isListedOnly } from "@/components/CoverageDetail";
 import { EvidenceBadge, Notices } from "@/components/Notices";
 import {
     draftsApi,
@@ -19,8 +21,13 @@ import {
 import styles from "../drafts.module.css";
 
 type Apply = (...ops: DraftOp[]) => Promise<boolean>;
+type Covers = Record<string, string[]>;
 
-function BulletRow({ section, entry, bullet, apply }: { section: DraftSection; entry: DraftEntry; bullet: DraftBullet; apply: Apply }) {
+const LOCKED = "From your profile. Employer, title, and dates can't be changed here or by suggestions.";
+
+function BulletRow({ section, entry, bullet, covers, apply }: {
+    section: DraftSection; entry: DraftEntry; bullet: DraftBullet; covers: string[]; apply: Apply;
+}) {
     const [editing, setEditing] = useState(false);
     const [text, setText] = useState(bullet.text);
     const target = { section, item_id: entry.id, bullet_id: bullet.id };
@@ -34,6 +41,7 @@ function BulletRow({ section, entry, bullet, apply }: { section: DraftSection; e
                 ) : (
                     <span>• {bullet.text}</span>
                 )}
+                {covers.length > 0 && <span className={styles.covers}>SUPPORTS: {covers.join(", ")}</span>}
                 {(bullet.user_edited || bullet.ai_accepted) && (
                     <>
                         <span className={styles.editedTag}>
@@ -87,7 +95,16 @@ function BulletRow({ section, entry, bullet, apply }: { section: DraftSection; e
     );
 }
 
-function EntrySection({ title, section, entries, apply }: { title: string; section: DraftSection; entries: DraftEntry[]; apply: Apply }) {
+function leftOutReason(entry: DraftEntry, covers: Covers): string {
+    const supported = new Set([entry.id, ...entry.bullets.map((b) => b.id)].flatMap((id) => covers[id] ?? []));
+    return supported.size > 0
+        ? `Not in this draft, though it supports: ${[...supported].join(", ")}.`
+        : "Not in this draft. It supports none of the listed requirements.";
+}
+
+function EntrySection({ title, section, entries, covers, apply }: {
+    title: string; section: DraftSection; entries: DraftEntry[]; covers: Covers; apply: Apply;
+}) {
     if (entries.length === 0) return null;
     return (
         <div className={styles.section}>
@@ -96,7 +113,9 @@ function EntrySection({ title, section, entries, apply }: { title: string; secti
                 <div key={entry.id} className={`${styles.entry} ${entry.included ? "" : styles.excluded}`}>
                     <div className={styles.entryHead}>
                         <span className={styles.entryTitle}>{entry.title}</span>
-                        <span className="mono-label">{entry.subtitle}</span>
+                        <span className="mono-label" title={LOCKED}>
+                            <Lock size={10} aria-label={LOCKED} /> {entry.subtitle}
+                        </span>
                         {!entry.included && <span className="badge">LEFT OUT</span>}
                         {entry.pinned && <span className="badge badge-accent">PINNED</span>}
                         <span style={{ flex: 1 }} />
@@ -109,8 +128,9 @@ function EntrySection({ title, section, entries, apply }: { title: string; secti
                             {entry.pinned ? <PinOff size={12} /> : <Pin size={12} />}
                         </button>
                     </div>
+                    {!entry.included && <span className={styles.covers}>{leftOutReason(entry, covers)}</span>}
                     {entry.bullets.map((b) => (
-                        <BulletRow key={`${b.id}-${b.text}`} section={section} entry={entry} bullet={b} apply={apply} />
+                        <BulletRow key={`${b.id}-${b.text}`} section={section} entry={entry} bullet={b} covers={covers[b.id] ?? []} apply={apply} />
                     ))}
                 </div>
             ))}
@@ -196,6 +216,7 @@ export default function DraftReviewPage({ params }: { params: Promise<{ id: stri
     const { content } = draft;
     const approvedCurrent = draft.status === "approved" && draft.approved_revision === draft.revision;
     const missingRequired = draft.coverage.filter((c) => c.importance === "required" && c.label === "not_found");
+    const listedOnly = draft.coverage.filter(isListedOnly);
     const safeOps: DraftOp[] = (["experience", "projects"] as const).flatMap((section) =>
         content[section].filter((e) => e.included).flatMap((e) => e.bullets
             .filter((b) => b.included && b.suggestion?.status === "safe" && b.text !== b.suggestion.text)
@@ -230,8 +251,8 @@ export default function DraftReviewPage({ params }: { params: Promise<{ id: stri
                     )}
                     <ToggleChips title="EDUCATION" section="education" items={content.education} apply={apply}
                         label={(e) => `${e.degree} — ${e.institution}`} />
-                    <EntrySection title="EXPERIENCE" section="experience" entries={content.experience} apply={apply} />
-                    <EntrySection title="PROJECTS" section="projects" entries={content.projects} apply={apply} />
+                    <EntrySection title="EXPERIENCE" section="experience" entries={content.experience} covers={draft.covers} apply={apply} />
+                    <EntrySection title="PROJECTS" section="projects" entries={content.projects} covers={draft.covers} apply={apply} />
                     <ToggleChips title="SKILLS" section="skills" items={content.skills} apply={apply} label={(s) => String(s.name)} />
                     <ToggleChips title="CERTIFICATIONS" section="certifications" items={content.certifications} apply={apply} label={(c) => String(c.name)} />
                     <ToggleChips title="ACHIEVEMENTS" section="achievements" items={content.achievements} apply={apply} label={(a) => String(a.title)} />
@@ -269,12 +290,23 @@ export default function DraftReviewPage({ params }: { params: Promise<{ id: stri
                                     <span><strong>{c.requirement}</strong> {c.importance === "preferred" && <span className="mono-label">PREFERRED</span>}</span>
                                     <EvidenceBadge label={c.label} />
                                 </div>
+                                <span style={{ opacity: 0.7 }}><CoverageDetail item={c} /></span>
                                 {c.label !== "not_found" && (
                                     <span style={{ opacity: 0.7 }}>{c.in_draft ? "In this draft" : "In your profile, but left out of this draft"}</span>
                                 )}
                             </div>
                         ))}
                     </div>
+                    {listedOnly.length > 0 && (
+                        <div className={styles.listedOnly}>
+                            <span className="mono-label">ONLY IN YOUR SKILLS LIST</span>
+                            <span>{listedOnly.map((c) => c.requirement).join(", ")}</span>
+                            <span>
+                                Nothing else in your profile shows these, so the draft never writes them into bullets.{" "}
+                                <Link href="/dashboard/profile" className={styles.link}>Add an example</Link> to an experience or project so they count.
+                            </span>
+                        </div>
+                    )}
 
                     {resume ? (
                         <div className={styles.approveBox}>

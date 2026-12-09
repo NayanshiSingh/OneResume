@@ -222,3 +222,19 @@
   align-items: flex-start;
   justify-content: space-between;
 }
+
+.covers {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.6;
+}
+
+.listedOnly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  border: 1px solid #ca8a04;
+  font-size: 12px;
+}
