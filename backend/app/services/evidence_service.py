@@ -14,6 +14,9 @@ Years-of-experience requirements ("2+ years of backend development") are
 counted from experience dates instead. Word matching cannot tell whether a
 job is the right kind of experience, so enough years is at most
 needs_confirmation, and the counted entries are shown for the user to judge.
+
+A not_found requirement lists related evidence that was considered (entries
+sharing a meaningful word) so the user can see why it did not count.
 """
 
 import re
@@ -52,6 +55,7 @@ _GENERIC = {
     "yrs", "count", "counts", "equivalent", "related", "field", "skill", "ability", "understanding", "familiarity",
     "development", "developing", "building", "production", "environment", "internship", "project", "practical",
 }
+MAX_RELATED = 2
 
 
 def _canonical(token: str) -> str:
@@ -96,6 +100,7 @@ class RequirementMatch:
     importance: str  # required | preferred
     label: str
     evidence: list[Evidence] = field(default_factory=list)
+    related: list[Evidence] = field(default_factory=list)  # considered for a not_found requirement
     years: YearsCount | None = None
 
     def to_dict(self) -> dict:
@@ -104,6 +109,7 @@ class RequirementMatch:
             "importance": self.importance,
             "label": self.label,
             "evidence": _evidence_dicts(self.evidence),
+            "related": _evidence_dicts(self.related),
             "years": self.years.to_dict() if self.years else None,
         }
 
@@ -166,11 +172,22 @@ def match_years(requirement: str, importance: str, required: float, profile) -> 
     return RequirementMatch(requirement, importance, label, counted, years=years)
 
 
+def related_evidence(requirement: str, evidence: list[Evidence], limit: int = MAX_RELATED) -> list[Evidence]:
+    """Entries sharing the most meaningful words with a requirement they don't satisfy."""
+    wanted = meaningful_tokens(requirement)
+    scored = [(len(wanted & set(e._tokens)), i, e) for i, e in enumerate(evidence) if e.kind != "skill"]
+    ranked = sorted((s for s in scored if s[0] > 0), key=lambda s: (-s[0], s[1]))
+    return [e for _, _, e in ranked[:limit]]
+
+
 def _match(requirement: str, importance: str, evidence: list[Evidence], profile) -> RequirementMatch:
     required = experience_years.required_years(requirement)
     if required is not None:
         return match_years(requirement, importance, required, profile)
-    return match_requirement(requirement, importance, evidence)
+    match = match_requirement(requirement, importance, evidence)
+    if match.label == NOT_FOUND:
+        match.related = related_evidence(requirement, evidence)
+    return match
 
 
 def coverage(profile, jd: JDData) -> list[RequirementMatch]:

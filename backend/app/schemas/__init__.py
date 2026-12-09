@@ -351,6 +351,7 @@ class CoverageItem(BaseModel):
     importance: str
     label: str
     evidence: list[EvidenceOut]
+    related: list[EvidenceOut] = []
     years: Optional[YearsOut] = None
 
 
