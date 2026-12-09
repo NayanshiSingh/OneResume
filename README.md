@@ -363,7 +363,7 @@ Open `http://localhost:3000`. Next.js proxies `/api/*` to the backend (`BACKEND_
 
 Without an LLM key (`GEMINI_API_KEY`, or `LLM_API_KEY` with `LLM_PROVIDER=openai_compatible`), resume import and JD analysis use rule-based parsing and drafts get no suggestions. Without `PINECONE_API_KEY`, drafts use exact-word matching. Both are labelled "basic mode" in the app; nothing is downgraded silently. Drafts always keep your own wording.
 
-Password reset emails are written to the backend log in development.
+Password reset emails are written to the backend log until you set `SMTP_HOST` (any SMTP provider works; see Configuration).
 
 ### 4. API Documentation
 
@@ -487,6 +487,10 @@ All configuration is managed via environment variables (loaded from `.env`):
 | `ALLOWED_ORIGINS` | `["http://localhost:3000"]` | Origins allowed to make state-changing requests |
 | `APP_BASE_URL` | `http://localhost:3000` | Used to build password reset links |
 | `PASSWORD_RESET_TTL_MINUTES` | `30` | Reset link lifetime |
+| `SMTP_HOST` / `SMTP_PORT` | — / `587` | Mail server for password reset emails; empty writes emails to the log |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | SMTP login (leave the username empty for servers without login) |
+| `SMTP_FROM` | `OneResume <no-reply@oneresume.local>` | Sender address |
+| `SMTP_SECURITY` | `starttls` | `starttls` (port 587), `ssl` (port 465), or `none` |
 | `DAILY_JD_ANALYSES` / `DAILY_RESUME_IMPORTS` / `DAILY_DRAFTS` | `30` / `10` / `30` | Per-user limits over a rolling 24 hours; over the limit returns 429 with `Retry-After` |
 | `LOGIN_FAILURE_LIMIT` / `LOGIN_FAILURE_WINDOW_MINUTES` | `10` / `15` | Failed sign-ins per email before sign-in is paused (applies whether or not the account exists) |
 | `RESET_REQUESTS_PER_HOUR` | `3` | Reset emails per address per hour; extra requests get the same response but send nothing |
