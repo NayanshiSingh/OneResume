@@ -113,3 +113,23 @@ def test_endpoints_count_as_apis():
 ])
 def test_only_hedged_phrasing_lowers_the_label(bullet, label):
     assert label_for("Kubernetes", bullets=[bullet]).label == label
+
+
+def test_not_found_lists_related_evidence_that_was_considered():
+    match = label_for("Distributed systems and API design", bullets=[
+        "Designed a payments API used by three teams",
+        "Ran load tests on distributed queue systems",
+        "Wrote onboarding docs",
+    ])
+    assert match.label == NOT_FOUND
+    assert [e.text for e in match.related] == ["Ran load tests on distributed queue systems", "Designed a payments API used by three teams"]
+    assert match.to_dict()["related"][0]["id"] == "b1"
+
+
+def test_related_evidence_ignores_generic_words_and_the_skills_list():
+    match = label_for("Kubernetes experience in production", bullets=["Shipped features to production every week"], skills=["Helm"])
+    assert match.label == NOT_FOUND and match.related == []
+
+
+def test_found_requirements_have_no_related_evidence():
+    assert label_for("Python", bullets=["Built a Python service"]).related == []

@@ -19,7 +19,9 @@ from app.models.user import User
 from app.repositories import JDAnalysisRepo, ResumeRepo
 from app.services import evidence_service, job_service, profile_service, rewrite_service, usage_service
 from app.services.ai_status import AI, BASIC, embeddings_available
-from app.services.embedding_service import embedding_from_json, embedding_to_json, generate_embedding, generate_embeddings
+from app.services.embedding_service import (
+    cosine_similarity, embedding_from_json, embedding_to_json, generate_embedding, generate_embeddings,
+)
 from app.services import output_check
 from app.services.export_service import create_resume_record, render_and_store
 from app.services.pdf_renderer import render_resume_pdf
@@ -80,7 +82,28 @@ def _embeddings(db: Session, profile: Profile, record, jd) -> tuple[str, list[fl
         return BASIC, None, [MATCHING_FAILED]
 
 
-def _profile_warnings(profile: Profile, record, coverage: list[evidence_service.RequirementMatch]) -> list[str]:
+def _add_semantic_related(profile: Profile, coverage: list[evidence_service.RequirementMatch]) -> None:
+    """With embeddings on, the bullets closest in meaning are the related evidence for not-found requirements.
+
+    Word overlap misses "AWS ECS" for "Kubernetes"; meaning does not. If the
+    provider fails, the word-overlap evidence from coverage is kept.
+    """
+    missing = [m for m in coverage if m.label == evidence_service.NOT_FOUND and m.years is None]
+    bullets = [b for section in profile.experience + profile.projects for b in section.bullets if b.embedding]
+    if not missing or not bullets:
+        return
+    try:
+        vectors = generate_embeddings([m.requirement for m in missing])
+    except Exception:  # provider boundary: keep the word-overlap related evidence
+        logger.exception("Embedding provider failed while finding related evidence")
+        return
+    for match, vector in zip(missing, vectors):
+        ranked = sorted(bullets, key=lambda b: cosine_similarity(vector, embedding_from_json(b.embedding)), reverse=True)
+        match.related = [evidence_service.Evidence(b.id, "bullet", b.bullet_text)
+                         for b in ranked[:evidence_service.MAX_RELATED]]
+
+
+def _profile_warnings(profile: Profile, record) -> list[str]:
     warnings = []
     if record.reviewed_at is None:
         warnings.append("The job description analysis was not reviewed. Check the requirements on the job description page.")
@@ -88,9 +111,6 @@ def _profile_warnings(profile: Profile, record, coverage: list[evidence_service.
         warnings.append("Add your name and contact details on the profile page.")
     elif not profile.personal_info.phone_number:
         warnings.append("No phone number. That is fine, but some applications ask for one.")
-    listed_only = sum(1 for m in coverage if m.label == evidence_service.NEEDS_CONFIRMATION)
-    if listed_only:
-        warnings.append(f"{listed_only} requirement(s) appear only in your skills list. Add an example to an experience or project, or confirm you have them.")
     return warnings
 
 
@@ -100,6 +120,8 @@ def build_draft(db: Session, user: User, jd_id: str, page_target: int) -> Draft:
     jd = structured(record)
     mode, jd_embedding, warnings = _embeddings(db, profile, record, jd)
     coverage = evidence_service.coverage(profile, jd)
+    if mode == AI:
+        _add_semantic_related(profile, coverage)
     content = select_content(profile, jd, jd_embedding, coverage, page_target)
     warnings += rewrite_service.add_suggestions(content, jd, [s.skill_name for s in profile.skills])
     draft = Draft(
@@ -107,7 +129,7 @@ def build_draft(db: Session, user: User, jd_id: str, page_target: int) -> Draft:
         page_target=page_target, matching_mode=mode,
         content=json.dumps(content),
         coverage=json.dumps([m.to_dict() for m in coverage]),
-        warnings=json.dumps(warnings + _profile_warnings(profile, record, coverage)),
+        warnings=json.dumps(warnings + _profile_warnings(profile, record)),
     )
     db.add(draft)
     db.commit()
@@ -147,12 +169,23 @@ def _included_ids(content: dict) -> set[str]:
     return ids
 
 
+def _covers(coverage: list[dict]) -> dict[str, list[str]]:
+    """Requirements each entry or bullet is evidence for (not-found requirements excluded)."""
+    covers: dict[str, list[str]] = {}
+    for item in coverage:
+        if item["label"] != evidence_service.NOT_FOUND:
+            for evidence in item["evidence"]:
+                covers.setdefault(evidence["id"], []).append(item["requirement"])
+    return covers
+
+
 def view(draft: Draft) -> dict:
     content = json.loads(draft.content)
     included = _included_ids(content)
+    stored_coverage = json.loads(draft.coverage)
     coverage = [
         {**item, "in_draft": any(e["id"] in included for e in item["evidence"])}
-        for item in json.loads(draft.coverage)
+        for item in stored_coverage
     ]
     def changed(flag: str) -> list[dict]:
         return [
@@ -168,7 +201,7 @@ def view(draft: Draft) -> dict:
         "approved_revision": draft.approved_revision, "created_at": draft.created_at, "updated_at": draft.updated_at,
         "content": content, "coverage": coverage, "warnings": json.loads(draft.warnings),
         "edited_bullets": changed("user_edited"), "accepted_suggestions": changed("ai_accepted"),
-        "exported_resume_id": exported,
+        "exported_resume_id": exported, "covers": _covers(stored_coverage),
     }
 
 
@@ -282,10 +315,7 @@ def layout(draft: Draft) -> dict:
         logger.exception("Layout check failed for draft %s", draft.id)
         return {"available": False, "pages": None, "page_target": draft.page_target, "fits": None, "candidates": []}
 
-    covers: dict[str, list[str]] = {}
-    for item in json.loads(draft.coverage):
-        for evidence in item["evidence"]:
-            covers.setdefault(evidence["id"], []).append(item["requirement"])
+    covers = _covers(json.loads(draft.coverage))
     candidates = sorted(
         (
             {"section": section, "item_id": entry["id"], "bullet_id": b["id"], "entry": entry["title"],

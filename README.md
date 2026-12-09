@@ -291,7 +291,7 @@ graph TD
 |---|---|---|
 | Analysis | `jd_analyzer.py`, `jd_service.py` | Gemini extracts requirements; without a key (or on failure) a rule-based analysis runs and is labelled basic. Text aimed at AI tools ("ignore previous instructions") is removed and flagged |
 | Review | `PUT /api/jd/{id}` | The user's corrected requirements replace the analysis |
-| Coverage | `evidence_service.py` | Token-aware matching labels each requirement: *supported* (an experience, project, education, certification, or achievement mentions it), *needs confirmation* (only the skills list does), or *not found*. Java never matches JavaScript; C never matches C# |
+| Coverage | `evidence_service.py` | Token-aware matching labels each requirement: *supported* (an experience, project, education, certification, or achievement mentions it), *needs confirmation* (only the skills list does), or *not found*. Java never matches JavaScript; C never matches C#. Years requirements ("3+ years of backend") are counted from the dates of jobs that mention the topic, overlaps once, and are at most *needs confirmation*. Not-found requirements list what was considered (closest bullets by meaning when Pinecone is on) |
 | Draft job | `job_service.py`, `app/worker.py` | A database-backed job with an idempotency key; the worker builds the draft and failed jobs can be retried |
 | Selection | `relevance_selector.py`, `scoring_engine.py` | Every entry is kept so it can be restored; scores decide what starts included. Entries keep profile order; wording is the user's own. Embeddings are used when Pinecone is configured, otherwise labelled exact-word matching |
 | Suggestions | `rewrite_service.py`, `claim_checks.py` | Each included bullet may get a suggestion; rule checks and a second Gemini call decide whether it is offered (safe) or blocked, with reasons |
@@ -436,9 +436,9 @@ pytest tests/test_integration.py
 | `POST` / `PATCH` / `DELETE` / `PUT` | `/api/profile/{experience\|projects}/…/bullets` | Add, edit, remove, and reorder bullets |
 | `POST` | `/api/jd/analyze` | Submit and analyze a job description |
 | `POST` | `/api/profile/import` → `/api/profile/import/apply` | Preview an uploaded PDF/DOCX, then save the reviewed result |
-| `GET` | `/api/profile/checks` | Optional suggestions: vague or short bullets (with questions to answer), missing contact details, missing graduation month, skills listed without evidence |
+| `GET` | `/api/profile/checks` | Optional suggestions: vague or short bullets (with questions to answer), missing contact details, dates that end before they start, end in the future, or can't be read (never gaps), missing graduation month, skills listed without evidence |
 | `PUT` | `/api/jd/{id}` | Save reviewed requirements |
-| `GET` | `/api/jd/{id}/coverage` | Evidence label for each requirement |
+| `GET` | `/api/jd/{id}/coverage` | Evidence label for each requirement, with counted jobs for years requirements and related evidence for not-found ones |
 | `POST` | `/api/drafts` | Queue a draft (returns a job; poll `GET /api/jobs/{id}`) |
 | `GET` / `PATCH` / `DELETE` | `/api/drafts/{id}` | Read, edit (include, pin, edit or revert bullets), or delete a draft |
 | `POST` | `/api/drafts/{id}/approve` / `export` | Approve the current revision, then export it |

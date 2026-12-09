@@ -6,7 +6,7 @@ import zipfile
 import pytest
 
 from app.config import settings
-from app.services import embedding_service
+from app.services import embedding_service, job_service
 from tests.conftest import fill_profile, make_draft
 
 
@@ -89,12 +89,49 @@ class TestBuilding:
         assert result["matching_mode"] == "basic"
         assert any("Semantic matching failed" in w for w in result["warnings"])
 
+    def test_not_found_requirements_show_the_closest_bullets_by_meaning(self, client, db, monkeypatch):
+        def orchestration_embedder(texts):
+            return [[1.0, 0.0] if any(w in t.lower() for w in ("kubernetes", "ecs")) else [0.0, 1.0] for t in texts]
+
+        monkeypatch.setattr(settings, "PINECONE_API_KEY", "test-key")
+        monkeypatch.setattr(embedding_service, "_embed_batch", orchestration_embedder)
+        client.post("/api/profile/experience", json={"company": "Acme", "role": "Engineer", "bullets": [
+            {"bullet_text": "Built Python services for billing"},
+            {"bullet_text": "Deployed services on AWS ECS with Fargate"},
+        ]})
+        result = make_draft(client, db, "Backend Engineer\nRequirements\n- Python\n- Kubernetes")
+        kubernetes = next(c for c in result["coverage"] if c["requirement"] == "Kubernetes")
+        assert kubernetes["label"] == "not_found"
+        assert kubernetes["related"][0]["text"] == "Deployed services on AWS ECS with Fargate"
+
     def test_profile_and_review_warnings(self, client, db, sample_jd_text):
         client.post("/api/profile/skills", json={"skill_name": "Docker"})
         warnings = make_draft(client, db, sample_jd_text)["warnings"]
         assert any("not reviewed" in w for w in warnings)
         assert any("name and contact details" in w for w in warnings)
-        assert any("only in your skills list" in w for w in warnings)
+
+    def test_view_lists_requirements_each_entry_and_bullet_supports(self, client, db):
+        client.post("/api/profile/skills", json={"skill_name": "Docker"})
+        client.post("/api/profile/experience", json={"company": "Acme", "role": "Engineer", "start_date": "2020-01", "end_date": "2021-12", "bullets": [
+            {"bullet_text": "Built Python services for billing"},
+            {"bullet_text": "Wrote onboarding docs"},
+        ]})
+        jd = client.post("/api/jd/analyze", json={"raw_text": "Backend Engineer\nRequirements\n- Python\n- Docker"}).json()
+        reviewed = {**jd["structured_data"], "must_have_skills": ["Python", "Docker", "6+ years of engineering experience"]}
+        assert client.put(f"/api/jd/{jd['id']}", json=reviewed).status_code == 200
+        job = client.post("/api/drafts", json={"jd_id": jd["id"], "page_target": 1, "idempotency_key": "covers"}).json()
+        assert job_service.process_next(db)
+        draft_id = client.get(f"/api/jobs/{job['id']}").json()["result_id"]
+        result = client.get(f"/api/drafts/{draft_id}").json()
+        [exp] = result["content"]["experience"]
+        assert result["covers"][exp["bullets"][0]["id"]] == ["Python"]
+        assert exp["bullets"][1]["id"] not in result["covers"]
+        # Listed-only skills are shown as a group in the review panel, not as a warning.
+        assert not any("skills list" in w for w in result["warnings"])
+        # A years requirement that isn't met lists the counted job but is not something it covers.
+        years = next(c for c in result["coverage"] if c["years"])
+        assert years["label"] == "not_found" and years["evidence"][0]["id"] == exp["id"]
+        assert exp["id"] not in result["covers"]
 
     def test_jd_matching_skills_come_first(self, client, db, sample_jd_text):
         for name in ["Photoshop", "Python", "Knitting", "Docker"]:

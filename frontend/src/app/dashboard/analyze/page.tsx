@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Plus, Search, Sparkles, X } from "lucide-react";
+import { CoverageDetail } from "@/components/CoverageDetail";
 import { EvidenceBadge, Notices } from "@/components/Notices";
 import { draftsApi, jdApi, jobsApi, type CoverageItem, type JDAnalysis, type JDStructured, type Job } from "@/lib/api";
 import styles from "./page.module.css";
@@ -156,9 +157,7 @@ export default function AnalyzePage() {
                                     <span className="mono-label"> {item.importance === "required" ? "REQUIRED" : "PREFERRED"}</span>
                                 </span>
                                 <EvidenceBadge label={item.label} />
-                                <span className={styles.coverageEvidence}>
-                                    {item.label === "needs_confirmation" ? "Only in your skills list." : item.evidence[0]?.text ?? "No evidence in your profile."}
-                                </span>
+                                <span className={styles.coverageEvidence}><CoverageDetail item={item} /></span>
                             </div>
                         ))}
                     </div>

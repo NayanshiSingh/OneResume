@@ -118,7 +118,7 @@ def analyze_jd_rules(raw_text: str) -> JDData:
         experience_level = "entry"
 
     # Extract role title from first line
-    lines = [l.strip() for l in raw_text.strip().split("\n") if l.strip()]
+    lines = [line.strip() for line in raw_text.strip().split("\n") if line.strip()]
     role_title = lines[0] if lines else "Unknown Role"
 
     return JDData(

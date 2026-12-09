@@ -1,6 +1,5 @@
 """Unit tests for JD Analyzer."""
 
-import pytest
 from app.config import settings
 from app.services import jd_analyzer
 from app.services.jd_analyzer import analyze_jd, analyze_jd_rules
