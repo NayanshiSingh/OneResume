@@ -306,21 +306,38 @@ Without API keys every step still works in a clearly labelled basic mode.
 
 ## 🚀 Getting Started
 
-### Prerequisites
+### Quick start with Docker (recommended)
+
+Needs only [Docker](https://docs.docker.com/get-docker/). This runs PostgreSQL, the API, the background worker, and the web app:
+
+```bash
+git clone https://github.com/NayanshiSingh/OneResume.git
+cd OneResume
+cp backend/.env.example backend/.env   # optional: add LLM and Pinecone keys here
+docker compose up --build
+```
+
+Open `http://localhost:3000`. The API applies database migrations when it starts, and generated files are kept in the `oneresume-storage` volume. Without keys, every feature works in a clearly labelled basic mode. To stop it, run `docker compose down`; add `-v` only if you also want to delete the database and files.
+
+When you deploy behind HTTPS on your own domain, set `COOKIE_SECURE=true`, `ALLOWED_ORIGINS=["https://your-domain"]`, and `APP_BASE_URL=https://your-domain` in `backend/.env`.
+
+### Manual setup (for development)
+
+#### Prerequisites
 
 - **Python** 3.12 (tested; [uv](https://docs.astral.sh/uv/) installs it in one command)
-- **Node.js** ≥ 18
+- **Node.js** ≥ 20.9 (Next.js 16)
 - **Docker** (for PostgreSQL)
 - **pango** for PDF export (`brew install pango` on macOS, `apt install libpango-1.0-0 libpangoft2-1.0-0` on Debian/Ubuntu)
 
-### 1. Clone the Repository
+#### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/NayanshiSingh/OneResume.git
 cd OneResume
 ```
 
-### 2. Backend Setup
+#### 2. Backend Setup
 
 ```bash
 cd backend
@@ -347,7 +364,7 @@ DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uvicorn app.main:app --reload --por
 DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib python -m app.worker
 ```
 
-### 3. Frontend Setup
+#### 3. Frontend Setup
 
 ```bash
 cd frontend
@@ -365,7 +382,7 @@ Without an LLM key (`GEMINI_API_KEY`, or `LLM_API_KEY` with `LLM_PROVIDER=openai
 
 Password reset emails are written to the backend log in development.
 
-### 4. API Documentation
+#### 4. API Documentation
 
 With the backend running, visit:
 - **Swagger UI**: [http://localhost:8000/docs](http://localhost:8000/docs)
