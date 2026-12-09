@@ -36,7 +36,7 @@ jobs:
         run: python -m evaluation.run_eval --offline
 
   frontend:
-    name: Frontend (lint, types, build)
+    name: Frontend (lint, types, unit tests, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -51,4 +51,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run build

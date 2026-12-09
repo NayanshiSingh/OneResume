@@ -6,6 +6,7 @@ usable tokens.
 """
 
 import hashlib
+import logging
 import secrets
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -20,6 +21,8 @@ from app.models.profile import Profile
 from app.models.user import PasswordResetToken, User, UserSession
 from app.services import mailer, usage_service
 from app.services.storage import get_storage
+
+logger = logging.getLogger(__name__)
 
 _hasher = PasswordHash.recommended()
 # Verified against when the email is unknown, so login takes similar time either way.
@@ -103,7 +106,12 @@ def request_password_reset(db: Session, email: str) -> None:
     ))
     db.commit()
     link = f"{settings.APP_BASE_URL}/reset-password?{urlencode({'token': token})}"
-    mailer.send_password_reset(user.email, link)
+    try:
+        mailer.send_password_reset(user.email, link)
+    except mailer.EMAIL_ERRORS:
+        # Mail server boundary. Reporting the failure would reveal that the account
+        # exists, so log it for the operator and give the usual response.
+        logger.exception("Could not send the password reset email")
 
 
 def confirm_password_reset(db: Session, token: str, new_password: str) -> bool:

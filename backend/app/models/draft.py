@@ -49,6 +49,7 @@ class Draft(Base):
     profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
     jd_id: Mapped[str | None] = mapped_column(ForeignKey("jd_analysis.id", ondelete="SET NULL"), nullable=True)
     job_title: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(255), default="", server_default="")
     page_target: Mapped[int] = mapped_column(Integer, default=1)
     matching_mode: Mapped[str] = mapped_column(String(10))  # ai | basic
     status: Mapped[str] = mapped_column(String(20), default="draft")  # draft | approved

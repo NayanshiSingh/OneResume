@@ -46,13 +46,14 @@ def store_artifact(db: Session, user_id: str, resume: Resume, format: str, data:
 VERSION_ATTEMPTS = 3
 
 
-def create_resume_record(db: Session, profile_id: str, jd_id: str | None, job_title: str,
+def create_resume_record(db: Session, profile_id: str, jd_id: str | None, job_title: str, company: str,
                          draft_id: str, draft_revision: int) -> Resume:
     """Create the resume with the next free version, retrying if a concurrent export took it."""
     for _ in range(VERSION_ATTEMPTS):
-        version = ResumeRepo.get_next_version(db, profile_id, job_title)
+        version = ResumeRepo.get_next_version(db, profile_id, job_title, company)
         try:
-            return ResumeRepo.create(db, profile_id=profile_id, jd_id=jd_id, job_title=job_title, version=version,
+            return ResumeRepo.create(db, profile_id=profile_id, jd_id=jd_id, job_title=job_title, company=company,
+                                     version=version,
                                      draft_id=draft_id, draft_revision=draft_revision)
         except IntegrityError:
             db.rollback()
@@ -105,8 +106,9 @@ def delete_resume_files(user_id: str, resume_id: str) -> None:
 
 
 def download_filename(resume: Resume, format: str) -> str:
-    safe_title = "".join(c if c.isalnum() or c in "-_ " else "" for c in resume.job_title).strip() or "Resume"
-    return f"{safe_title.replace(' ', '_')}_v{resume.version}.{format}"
+    label = " ".join(p for p in [resume.company, resume.job_title] if p)
+    safe_title = "".join(c if c.isalnum() or c in "-_ " else "" for c in label).strip() or "Resume"
+    return f"{'_'.join(safe_title.split())}_v{resume.version}.{format}"
 
 
 def export_to_docx(resume_data: dict) -> bytes:

@@ -1,3 +1,20 @@
+# One command runs everything: `docker compose up --build`, then open http://localhost:3000.
+# API keys and other settings come from backend/.env when it exists (see backend/.env.example).
+# For local development without Docker, start only the database: `docker compose up -d --wait db`.
+
+x-backend: &backend
+  build: ./backend
+  image: oneresume-backend:local
+  env_file:
+    - path: backend/.env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+psycopg://oneresume:oneresume@db:5432/oneresume
+    STORAGE_DIR: /data/storage
+  volumes:
+    - oneresume-storage:/data/storage
+  restart: unless-stopped
+
 services:
   db:
     image: postgres:17-alpine
@@ -15,5 +32,38 @@ services:
       timeout: 3s
       retries: 15
 
+  backend:
+    <<: *backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   oneresume-db:
+  oneresume-storage:

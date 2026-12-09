@@ -145,6 +145,7 @@ export type FieldValues = Record<string, string | number | null>;
 
 export interface JDStructured {
     role_title: string;
+    company: string;
     experience_level: string;
     must_have_skills: string[];
     nice_to_have_skills: string[];
@@ -286,6 +287,7 @@ export interface DraftSummary {
     id: string;
     jd_id?: string | null;
     job_title: string;
+    company: string;
     status: "draft" | "approved";
     revision: number;
     matching_mode: AIMode;
@@ -320,6 +322,7 @@ export interface Resume {
     jd_id?: string | null;
     draft_id?: string | null;
     job_title: string;
+    company: string;
     version: number;
     formats: ExportFormat[];
     pdf_pages?: number | null;
