@@ -121,6 +121,7 @@
   padding: 3px 8px;
   border: var(--hairline);
   background: none;
+  color: inherit;
   cursor: pointer;
 }
 
