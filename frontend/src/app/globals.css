@@ -13,9 +13,9 @@
   --hairline: 0.5px solid rgba(255, 255, 255, 0.15);
   --hairline-color: rgba(255, 255, 255, 0.15);
 
-  --font-headline: var(--font-inter-tight), 'Inter Tight', sans-serif;
-  --font-body: var(--font-inter), 'Inter', sans-serif;
-  --font-mono: var(--font-jetbrains), 'JetBrains Mono', monospace;
+  --font-headline: 'Inter Tight Variable', 'Inter Tight', sans-serif;
+  --font-body: 'Inter Variable', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
 
   --transition-base: 300ms ease;
   --transition-geo: 700ms cubic-bezier(0.4, 0, 0.2, 1);
