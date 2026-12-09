@@ -305,7 +305,7 @@ def _platform(url: str) -> str:
 
 
 def parse_with_rules(text: str) -> dict:
-    lines = [line for line in (l.strip() for l in text.splitlines()) if line]
+    lines = [line for line in (raw.strip() for raw in text.splitlines()) if line]
     sections: dict[str, list[str]] = {"header": []}
     current = "header"
     for line in lines:
@@ -319,7 +319,7 @@ def parse_with_rules(text: str) -> dict:
     header = sections["header"]
     email = _EMAIL.search(text)
     phone = next((m.group(0).strip() for line in header for m in [_PHONE.search(line)] if m), None)
-    name = next((l for l in header if not _EMAIL.search(l) and not _PHONE.search(l) and not _URL.search(l)), None)
+    name = next((line for line in header if not _EMAIL.search(line) and not _PHONE.search(line) and not _URL.search(line)), None)
     urls = list(dict.fromkeys(m.group(0).rstrip(").") for m in _URL.finditer(text)))
 
     return {
@@ -329,14 +329,14 @@ def parse_with_rules(text: str) -> dict:
         "experience": _experience(sections.get("experience", [])),
         "projects": _projects(sections.get("projects", [])),
         "certifications": [
-            {"name": _YEAR.sub("", _BULLET.sub("", l)).strip(" |,-–") or CHECK,
-             "year": int(y.group(0)) if (y := _YEAR.search(l)) else None}
-            for l in sections.get("certifications", [])
+            {"name": _YEAR.sub("", _BULLET.sub("", line)).strip(" |,-–") or CHECK,
+             "year": int(y.group(0)) if (y := _YEAR.search(line)) else None}
+            for line in sections.get("certifications", [])
         ],
         "achievements": [
             {"title": t.strip(), "description": d.strip() or None}
-            for l in sections.get("achievements", [])
-            for t, _, d in [_BULLET.sub("", l).partition(":")]
+            for line in sections.get("achievements", [])
+            for t, _, d in [_BULLET.sub("", line).partition(":")]
         ],
         "external_profiles": [
             {"platform": _platform(u), "profile_url": u if u.lower().startswith("http") else f"https://{u}"}
