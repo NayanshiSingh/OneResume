@@ -10,7 +10,8 @@ from app.database import Base
 
 class Resume(Base):
     __tablename__ = "resumes"
-    __table_args__ = (UniqueConstraint("profile_id", "job_title", "version"),)
+    # Versions are numbered per role at one company.
+    __table_args__ = (UniqueConstraint("profile_id", "job_title", "company", "version", name="uq_resumes_version"),)
 
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid.uuid4())
@@ -18,6 +19,7 @@ class Resume(Base):
     profile_id: Mapped[str] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     jd_id: Mapped[str] = mapped_column(ForeignKey("jd_analysis.id", ondelete="SET NULL"), nullable=True)
     job_title: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(255), default="", server_default="")
     version: Mapped[int] = mapped_column(Integer, default=1)
     draft_id: Mapped[str | None] = mapped_column(ForeignKey("drafts.id", ondelete="SET NULL"), nullable=True, index=True)
     draft_revision: Mapped[int | None] = mapped_column(Integer, nullable=True)

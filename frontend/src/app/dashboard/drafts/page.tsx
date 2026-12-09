@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, Trash2 } from "lucide-react";
 import { draftsApi, type DraftSummary } from "@/lib/api";
+import { roleLabel } from "@/lib/format";
 import styles from "./drafts.module.css";
 
 export default function DraftsPage() {
@@ -15,7 +16,7 @@ export default function DraftsPage() {
     }, []);
 
     async function remove(draft: DraftSummary) {
-        if (!window.confirm(`Delete the draft for ${draft.job_title}? Exported resumes are kept.`)) return;
+        if (!window.confirm(`Delete the draft for ${roleLabel(draft)}? Exported resumes are kept.`)) return;
         try {
             await draftsApi.delete(draft.id);
             setDrafts((current) => current?.filter((d) => d.id !== draft.id) ?? null);
@@ -44,7 +45,7 @@ export default function DraftsPage() {
                         <div key={d.id} className={styles.row}>
                             <Link href={`/dashboard/drafts/${d.id}`} className={styles.rowMain}>
                                 <FileText size={14} opacity={0.4} />
-                                <span className={styles.rowTitle}>{d.job_title}</span>
+                                <span className={styles.rowTitle}>{roleLabel(d)}</span>
                                 <span className="badge">{d.status === "approved" ? "APPROVED" : "IN REVIEW"}</span>
                                 {d.matching_mode === "basic" && <span className="badge">BASIC MATCHING</span>}
                                 <span className="mono-label">REV {d.revision} · {new Date(d.updated_at).toLocaleString()}</span>
