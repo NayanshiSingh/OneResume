@@ -4,7 +4,7 @@
     <strong>AI-Powered Role-Specific Resume Generation Platform</strong>
   </p>
   <p align="center">
-    Maintain one profile. Generate infinite, tailored, ATS-optimized resumes — powered by Generative AI.
+    Maintain one profile. Get a tailored, ATS-friendly resume for each job, see what changed and why, and approve it before downloading.
   </p>
 </p>
 
@@ -24,7 +24,7 @@
 
 Job applicants must tailor their resumes for *every* role to maximize relevance and **ATS (Applicant Tracking System)** compatibility. This process is time-consuming, repetitive, and error-prone — especially when applicants already have a rich professional background.
 
-**OneResume** solves this by maintaining a **single, structured user profile** and automatically generating **role-specific, ATS-optimized resumes** from any Job Description (JD) — no manual rebuilding required.
+**OneResume** solves this by maintaining a **single, structured user profile** and generating **role-specific, ATS-friendly resume drafts** from any Job Description (JD) — no manual rebuilding required.
 
 ---
 
@@ -40,52 +40,33 @@ Job applicants must tailor their resumes for *every* role to maximize relevance 
 | 📊 **ATS-Friendly Output** | Single-column template with standard headings and selectable text |
 | 📥 **Multi-Format Export** | Download your resume as **PDF** (HTML template rendered with WeasyPrint) or **DOCX** — professionally formatted and ready to submit |
 | 🔄 **Resume Versioning** | Each export is a version you can compare, restore as a new draft, and mark as sent; files are read back and checked before they are offered |
-| 🛡️ **Evidence Labels** | Every requirement is *supported*, *needs confirmation* (skills list only), or *not found* — gaps are shown, never filled in |
+| 🛡️ **Evidence Labels** | Every requirement is *supported*, *needs confirmation*, or *not found*; gaps are shown, never filled in, and not-found requirements list what was considered |
+| 📅 **Years of Experience** | "3+ years of backend" is counted from your job dates (overlaps once), showing which jobs counted |
+| 🔍 **Explained Review** | Each bullet shows which requirements it supports; left-out entries say why; employer, title, and dates are locked |
+| 🏢 **Company-aware History** | Versions are numbered per role and company, with download names like `Acme_Backend_Engineer_v2.pdf` |
+| 🔐 **Accounts** | Cookie sessions, password reset by email (any SMTP provider), daily limits, account deletion |
+| 🐳 **One-command Setup** | `docker compose up --build` runs the database, API, worker, and web app |
 
 ---
 
 ## 🏗️ Architecture Overview
 
+```mermaid
+flowchart LR
+    U([Browser]) --> FE[Next.js 16 web app<br/>/api proxy, same-origin cookie]
+    FE --> API[FastAPI routers]
+    API --> SVC[Services]
+    W[Worker] --> SVC
+    SVC --> DB[(PostgreSQL)]
+    SVC --> FS[(Private file storage)]
+    SVC -.-> LLM[[LLM: Groq or Gemini]]
+    SVC -.-> PC[[Pinecone embeddings]]
+    SVC -.-> SMTP[[SMTP]]
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        FRONTEND (Next.js 16 + React 19)                │
-│   ┌──────────┐  ┌────────────┐  ┌──────────────┐  ┌────────────────┐  │
-│   │ Homepage │  │  Dashboard │  │  Profile Mgmt│  │  Resume View   │  │
-│   └────┬─────┘  └─────┬──────┘  └──────┬───────┘  └───────┬────────┘  │
-│        └──────────────┼────────────────┼───────────────────┘           │
-│                       │           REST API                            │
-└───────────────────────┼───────────────────────────────────────────────┘
-                        │
-┌───────────────────────┼───────────────────────────────────────────────┐
-│                  BACKEND (FastAPI + Python 3.10+)                     │
-│                       │                                               │
-│   ┌───────────────────▼────────────────────────────────────────────┐  │
-│   │                    ORCHESTRATOR SERVICE                        │  │
-│   │  Coordinates the end-to-end resume generation pipeline         │  │
-│   └───┬────────┬─────────┬──────────┬──────────┬──────────┬───────┘  │
-│       │        │         │          │          │          │           │
-│   ┌───▼──┐ ┌──▼───┐ ┌───▼───┐ ┌───▼───┐ ┌───▼───┐ ┌───▼────┐     │
-│   │  JD  │ │Embed │ │Score  │ │Relev. │ │ LLM   │ │  ATS   │     │
-│   │Anlyzr│ │ Svc  │ │Engine │ │Select.│ │ Svc   │ │Optimzr │     │
-│   └──────┘ └──────┘ └───────┘ └───────┘ └───────┘ └────────┘     │
-│       │        │         │          │          │          │           │
-│   ┌───▼────────▼─────────▼──────────▼──────────▼──────────▼───────┐  │
-│   │  Resume Assembler → PDF Renderer → Export Service (PDF/DOCX)  │  │
-│   └──────────────────────────────────────────────────────────────┘   │
-│                                                                       │
-│   ┌──────────────────────────────────┐                                │
-│   │  PostgreSQL (SQLAlchemy+Alembic) │                                │
-│   │  Users │ Profiles │ JD Analysis  │                                │
-│   │  Resumes │ Resume Sections       │                                │
-│   └──────────────────────────────────┘                                │
-└───────────────────────────────────────────────────────────────────────┘
-                        │                          │
-              ┌─────────▼────────┐       ┌─────────▼────────┐
-              │  Google Gemini   │       │  Pinecone Embed  │
-              │  (gemini-3-flash │       │  (multilingual-  │
-              │   -preview)      │       │   e5-large)      │
-              └──────────────────┘       └──────────────────┘
-```
+
+The API queues draft generation as a database-backed job; the worker builds the draft; the user reviews and approves a specific revision; the API renders PDF and DOCX from that revision and reads both files back before offering them. Dotted providers are optional.
+
+Detailed diagrams (data flow, sequence, state machines, module table, data model, security): [docs/architecture.md](docs/architecture.md).
 
 ---
 
@@ -141,17 +122,17 @@ final_score = semantic_similarity
               + keyword_bonus              (0.05 per keyword match, capped at 0.3)
 ```
 
-### 4. Must-Have Skill Handling (Graceful Degradation)
+### 4. Evidence labels (no fabrication)
 
-When a required skill is missing from the profile, OneResume uses a 3-tier confidence system:
+Each requirement gets a label that describes the evidence in the profile, never the applicant's real ability:
 
-| Tier | Strategy | Confidence |
-|---|---|---|
-| 1 | **Direct match** — exact or substring match in profile skills | `strong` |
-| 2 | **Semantic inference** — skill mentioned in bullet text, or cosine similarity > 0.6 | `inferred` |
-| 3 | **Fallback** — closest relevant content included without fabrication | `weak` |
+| Label | Meaning |
+|---|---|
+| **Supported** | An experience, project, education, certification, or achievement entry mentions it |
+| **Needs confirmation** | Only the skills list mentions it, the only bullets say "helped with" it, or a years requirement is met by jobs whose relevance word matching cannot judge |
+| **Not found** | Nothing mentions it; the review shows what related evidence was considered and why it did not count |
 
-> **Resume generation never fails** due to missing skills.
+Matching is token-aware: Java never matches JavaScript, C never matches C#, R never matches React. Years requirements ("3+ years of backend") are counted from the dates of jobs that mention the topic, with overlapping months counted once. Gaps are shown to the user and never filled in by the AI.
 
 ---
 
@@ -194,6 +175,16 @@ When a required skill is missing from the profile, OneResume uses a 3-tier confi
 | **pytest-asyncio** | Async test support |
 | **httpx** | Async HTTP client for API testing |
 | **pytest-cov** | Code coverage |
+| **ruff** | Python linting |
+| **vitest** | Frontend unit tests |
+| **GitHub Actions** | CI: lint, tests, offline evaluation, frontend build, Docker build and smoke test |
+
+### Delivery
+
+| Technology | Purpose |
+|---|---|
+| **Docker + Compose** | One-command stack: PostgreSQL, API, worker, web app |
+| **Fontsource** | Fonts bundled with the app, so builds need no network |
 
 ---
 
@@ -203,71 +194,29 @@ When a required skill is missing from the profile, OneResume uses a 3-tier confi
 OneResume/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                    # FastAPI app entry point & router registration
-│   │   ├── config.py                  # Pydantic settings (env vars, model configs)
-│   │   ├── database.py                # SQLAlchemy engine, session factory, Base
-│   │   ├── domain/
-│   │   │   └── resume_draft.py        # Core domain objects (ResumeDraft, ScoredBullet, JDData)
-│   │   ├── models/
-│   │   │   ├── user.py                # User model (auth, ownership)
-│   │   │   ├── profile.py             # Profile + all section models (experience, education, etc.)
-│   │   │   ├── jd.py                  # JD analysis model
-│   │   │   └── resume.py              # Resume + resume sections models
-│   │   ├── repositories/              # Data access layer
-│   │   ├── routers/
-│   │   │   ├── auth.py                # /api/auth — register, sign in/out, password reset, account deletion
-│   │   │   ├── profiles.py            # /api/profile — the signed-in user's profile and sections
-│   │   │   ├── jd.py                  # /api/jd — analysis, review, coverage
-│   │   │   ├── drafts.py              # /api/drafts — request, edit, approve, export
-│   │   │   ├── jobs.py                # /api/jobs — background job status and retry
-│   │   │   └── resumes.py             # /api/resumes — exported resumes and downloads
-│   │   ├── schemas/                   # Pydantic request/response schemas
-│   │   ├── services/
-│   │   │   ├── draft_service.py       # Build, edit, approve, and export drafts
-│   │   │   ├── job_service.py         # Database-backed background jobs
-│   │   │   ├── evidence_service.py    # Requirement evidence labels (token-aware)
-│   │   │   ├── import_service.py      # PDF/DOCX resume import (LLM + fallback)
-│   │   │   ├── jd_analyzer.py         # JD → structured data (LLM + fallback)
-│   │   │   ├── embedding_service.py   # Text → 1024D vectors (Pinecone)
-│   │   │   ├── scoring_engine.py      # Composite relevance scoring
-│   │   │   ├── relevance_selector.py  # Draft content: what starts included, in profile order
-│   │   │   ├── llm_client.py          # The single LLM client (Gemini or OpenAI-compatible)
-│   │   │   ├── rewrite_service.py     # Suggested rewording plus a second-model check
-│   │   │   ├── claim_checks.py        # Deterministic checks that a rewrite adds nothing
-│   │   │   ├── resume_assembler.py    # Final resume data assembly
-│   │   │   ├── pdf_renderer.py        # HTML template → PDF (WeasyPrint)
-│   │   │   └── export_service.py      # DOCX export (python-docx)
-│   │   └── templates/                 # Jinja2 HTML resume template
-│   ├── tests/                         # Test suite (runs offline)
-│   ├── migrations/                    # Alembic schema migrations
-│   ├── storage/                       # Private generated files (gitignored)
-│   └── pyproject.toml                 # Python project config & dependencies
-│
+│   │   ├── main.py                 # FastAPI app, CORS, origin check, routers
+│   │   ├── config.py               # Settings from environment / .env
+│   │   ├── worker.py               # Background worker (python -m app.worker)
+│   │   ├── models/                 # SQLAlchemy models (users, profile, jd, drafts, jobs, resumes, usage)
+│   │   ├── schemas/                # Pydantic request/response models
+│   │   ├── repositories/           # Small data-access helpers
+│   │   ├── routers/                # auth, profiles, jd, drafts, jobs, resumes, system
+│   │   ├── services/               # Business logic (see docs/architecture.md for the module table)
+│   │   └── templates/resume.html.j2  # Single-column PDF template
+│   ├── migrations/                 # Alembic migrations
+│   ├── evaluation/                 # Evaluation harness (run_eval.py, scoring.py)
+│   ├── tests/                      # pytest suite (offline) + synthetic evaluation fixtures
+│   ├── Dockerfile
+│   └── pyproject.toml
 ├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── page.tsx               # Landing page (auth flow)
-│   │   │   ├── layout.tsx             # Root layout
-│   │   │   ├── globals.css            # Global design system
-│   │   │   └── dashboard/
-│   │   │       ├── page.tsx           # Dashboard — resume overview
-│   │   │       ├── layout.tsx         # Dashboard layout with sidebar
-│   │   │       ├── profile/           # Profile management page
-│   │   │       ├── import/            # Resume upload and review
-│   │   │       ├── analyze/           # Job description review and coverage
-│   │   │       ├── drafts/            # Draft list and review page
-│   │   │       └── resumes/           # Resume history & download
-│   │   ├── components/
-│   │   │   ├── Navbar.tsx             # Navigation bar
-│   │   │   ├── GeometricCard.tsx      # Reusable card component
-│   │   │   └── StatusCountdown.tsx    # Status indicator component
-│   │   └── lib/                       # Shared utilities
-│   ├── package.json
-│   └── tsconfig.json
-│
-├── PRD.md                             # Product Requirements Document
-├── databaseschema.md                  # Database schema design
-└── feature to component Mapping.md    # Feature → component mapping
+│   ├── src/app/                    # Landing, auth pages, dashboard pages
+│   ├── src/components/             # Navbar, notices, coverage detail, cards
+│   ├── src/lib/                    # API client, diff, profile field definitions, formatting
+│   └── Dockerfile
+├── docs/                           # Architecture, installation, user manual, testing, evaluation
+├── scripts/smoke_test.py           # End-to-end smoke test against a running app
+├── .github/workflows/ci.yml        # CI pipeline
+└── docker-compose.yml              # db, backend, worker, frontend
 ```
 
 ---
@@ -304,6 +253,19 @@ Without API keys every step still works in a clearly labelled basic mode.
 
 ---
 
+## 📚 Documentation
+
+| Document | What it covers |
+|---|---|
+| [User manual](docs/user_manual.md) | Every step of the app, with screenshots |
+| [Installation and deployment](docs/installation.md) | Docker, manual setup, configuration, deploying for other people |
+| [Architecture](docs/architecture.md) | System, data flow, sequence, and state diagrams; modules; data model; security |
+| [Test plan](docs/testing.md) | Strategy, tools, and 37 test cases mapped to automated tests |
+| [Evaluation results](docs/evaluation/results.md) | Live run against the release gates |
+| [Evaluation design](docs/evaluation/) | Scope, assumptions, rubric, personas, and journey review |
+
+---
+
 ## 🚀 Getting Started
 
 ### Quick start with Docker (recommended)
@@ -319,7 +281,7 @@ docker compose up --build
 
 Open `http://localhost:3000`. The API applies database migrations when it starts, and generated files are kept in the `oneresume-storage` volume. Without keys, every feature works in a clearly labelled basic mode. To stop it, run `docker compose down`; add `-v` only if you also want to delete the database and files.
 
-When you deploy behind HTTPS on your own domain, set `COOKIE_SECURE=true`, `ALLOWED_ORIGINS=["https://your-domain"]`, and `APP_BASE_URL=https://your-domain` in `backend/.env`.
+When you deploy behind HTTPS on your own domain, set `COOKIE_SECURE=true`, `ALLOWED_ORIGINS=["https://your-domain"]`, `APP_BASE_URL=https://your-domain`, and the `SMTP_*` settings in `backend/.env`. Full guide: [docs/installation.md](docs/installation.md).
 
 ### Manual setup (for development)
 
@@ -394,46 +356,50 @@ With the backend running, visit:
 
 ```bash
 cd backend
-
-# Run full test suite (offline: Gemini and Pinecone are faked)
-# macOS: prefix with DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib so the PDF test runs
-pytest
-
-# Run with coverage
+ruff check app tests evaluation migrations
+pytest                                   # offline: LLM and Pinecone are faked
 pytest --cov=app --cov-report=term-missing
+python -m evaluation.run_eval --offline  # evaluation harness without API calls
 
-# Run specific test modules
-pytest tests/test_scoring_engine.py
-pytest tests/test_jd_analyzer.py
-pytest tests/test_integration.py
+cd ../frontend
+npm run lint && npx tsc --noEmit && npm test && npm run build
+
+# Against a running app (Docker or a deployment)
+python3 scripts/smoke_test.py http://localhost:3000
 ```
 
-**Evaluation set (live):** `python -m evaluation.run_eval` loads the 8 synthetic personas into a throwaway in-memory database, checks JD extraction on the 20 job descriptions, builds the 35 task drafts with real embeddings and suggestions, and scores them against the answer key (evidence labels, must-include and should-omit entries, and safe suggestions that introduce forbidden claims). Each draft is also approved and exported, so the report includes generation and export latency (median, p95, max) and how many exports offered both formats within the page target. It stops at `--max-cost` (default $1.50) and writes a JSON report plus a calibration sheet to `backend/evaluation/results/` (gitignored). Live runs wait out short rate limits (up to 2 minutes per call) instead of falling back. Use `--rpm` to stay under a per-minute request limit, `--offline` to check the harness without any API calls, and `--no-llm` for real Pinecone matching with the LLM off (selection and labels only, free). Do not use Gemini's free tier with real resumes: Google may use free-tier data to improve its products. The **Data & AI** page in the dashboard lists exactly what each provider receives.
+macOS: prefix backend commands with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` so the PDF tests run instead of skipping.
 
-**Test Suite Coverage:**
+**Evaluation set (live):** `python -m evaluation.run_eval` loads the 8 synthetic personas into a throwaway in-memory database, checks JD extraction on the 20 job descriptions, builds the 35 task drafts with real embeddings and suggestions, and scores them against the answer key (evidence labels, must-include and should-omit entries, and safe suggestions that introduce forbidden claims). Each draft is also approved and exported, so the report includes generation and export latency (median, p95, max) and how many exports offered both formats within the page target. It stops at `--max-cost` (default $1.50) and writes a JSON report plus a calibration sheet to `backend/evaluation/results/` (gitignored). Use `--rpm` to stay under a per-minute request limit, `--offline` to check the harness without any API calls, and `--no-llm` for real Pinecone matching with the LLM off. Latest results: [docs/evaluation/results.md](docs/evaluation/results.md). Test plan and test cases: [docs/testing.md](docs/testing.md).
+
+**Test suite:**
 
 | Module | Tests |
 |---|---|
 | `test_auth.py` | Registration, sessions, password reset, origin check, account deletion |
+| `test_mailer.py` | SMTP sending (STARTTLS, SSL, login), log-only mode, hidden mail failures |
 | `test_ownership.py` | Users cannot read, change, or download each other's data |
-| `test_profile_api.py` | Profile editing, ordering, and stale-embedding invalidation |
-| `test_exports.py` | Private artifact storage, correct download formats, template escaping |
-| `test_migrations.py` | Alembic migrations match the models |
-| `test_evidence_service.py` | Token-aware evidence labels |
-| `test_import.py` | Resume import parsing, preview, and apply |
-| `test_profile_checks.py` | Profile suggestions, and that they never block drafts |
-| `test_jobs.py` | Background jobs: idempotency, failure, retry, stale reclaim |
-| `test_drafts.py` | Draft selection, edits, approval by revision, export |
-| `test_jd_analyzer.py` | JD analysis (LLM + fallback) |
-| `test_llm_client.py` | Provider selection, the OpenAI-compatible adapter, strict schemas, rate limits |
-| `test_embedding_service.py` | Embedding generation & cosine similarity |
-| `test_scoring_engine.py` | Composite scoring formula |
-| `test_rewrites.py` | Claim checks, the two-step suggestion check, accepting suggestions, rate-limit retries |
-| `test_eval_scoring.py` | Evaluation scoring functions |
 | `test_limits.py` | Daily limits, sign-in throttling, reset-email cap |
-| `test_versions.py` | Read-back checks, page counts, damaged files, compare, restore, sent dates, length check |
+| `test_profile_api.py` | Profile editing, ordering, and stale-embedding invalidation |
+| `test_profile_checks.py` | Profile suggestions and date checks, and that they never block drafts |
+| `test_dates.py` | Date parsing, month counting, and display |
+| `test_import.py` | Resume import parsing, preview, and apply |
+| `test_jd_analyzer.py` | JD analysis (LLM + fallback), injected instructions, company |
+| `test_evidence_service.py` | Token-aware evidence labels and related evidence |
+| `test_experience_years.py` | Years-of-experience counting, overlaps, topic filtering |
+| `test_embedding_service.py` | Embedding generation and cosine similarity |
+| `test_scoring_engine.py` | Composite scoring formula |
+| `test_jobs.py` | Background jobs: idempotency, failure, retry, stale reclaim |
+| `test_drafts.py` | Selection, edits, approval by revision, export, covers map, related evidence needs a shared word |
+| `test_rewrites.py` | Claim checks, the two-step suggestion check, accepting suggestions, rate-limit retries |
+| `test_llm_client.py` | Provider selection, the OpenAI-compatible adapter, strict schemas, rate limits |
+| `test_exports.py` | Private artifact storage, correct download formats, template escaping |
+| `test_versions.py` | Read-back checks, page counts, damaged files, compare, restore, sent dates, company numbering |
 | `test_resume_assembler.py` | Resume data assembly |
-| `test_edge_cases.py` | Edge cases & error handling |
+| `test_migrations.py` | Alembic migrations match the models |
+| `test_eval_fixtures.py`, `test_eval_scoring.py` | Evaluation data consistency and scoring functions |
+| `test_edge_cases.py` | Edge cases and error handling |
+| `frontend/src/lib/*.test.ts` | Suggestion diff highlighting, API client error handling |
 
 ---
 
@@ -464,12 +430,12 @@ pytest tests/test_integration.py
 | `GET` | `/api/resumes/{id}/compare/{other}` | Changes between two versions |
 | `POST` | `/api/resumes/{id}/restore` | Start a new draft from a version |
 | `GET` | `/api/system/ai-status` | Which AI providers are configured |
+| `GET` / `POST` | `/api/jobs/{id}` / `/api/jobs/{id}/retry` | Background job status, retry a failed job |
 | `GET` | `/api/resumes` / `/api/resumes/{id}` | List / fetch resumes with available formats |
 | `GET` | `/api/resumes/{id}/download?format=pdf\|docx` | Download a generated file |
 | `DELETE` | `/api/resumes/{id}` | Delete a resume and its files |
 
-Every route except health and account creation/sign-in requires a session, and only returns the signed-in user's data. State-changing requests from origins outside `ALLOWED_ORIGINS` are rejected.
-| `GET` | `/` | Health check |
+Every route except health and account creation/sign-in requires a session, and only returns the signed-in user's data. State-changing requests from origins outside `ALLOWED_ORIGINS` are rejected. `GET /` is the health check.
 
 ---
 
@@ -516,40 +482,24 @@ All configuration is managed via environment variables (loaded from `.env`):
 
 ## 📐 Database Schema
 
-The database uses a **relational + hybrid** design with embedding-ready vector storage:
+22 tables managed by Alembic. The full diagram is in [docs/architecture.md](docs/architecture.md#data-model). The core of it:
 
 ```mermaid
 erDiagram
-    USERS ||--o{ PROFILES : owns
-    PROFILES ||--o{ EDUCATION : has
+    USERS ||--o| PROFILES : owns
     PROFILES ||--o{ EXPERIENCE : has
-    PROFILES ||--o{ PROJECTS : has
-    PROFILES ||--o{ SKILLS : has
-    PROFILES ||--o{ CERTIFICATIONS : has
-    PROFILES ||--o{ ACHIEVEMENTS : has
-    PROFILES ||--o{ EXTERNAL_PROFILES : has
-    PROFILES ||--|| PERSONAL_INFO : has
     EXPERIENCE ||--o{ EXPERIENCE_BULLETS : contains
-    PROJECTS ||--o{ PROJECT_BULLETS : contains
-    PROFILES ||--o{ RESUMES : generates
-    JD_ANALYSIS ||--o{ RESUMES : references
-    RESUMES ||--o{ RESUME_SECTIONS : contains
-
-    EXPERIENCE_BULLETS {
-        string embedding "1024D vector (JSON)"
-    }
-    PROJECT_BULLETS {
-        string embedding "1024D vector (JSON)"
-    }
-    JD_ANALYSIS {
-        json structured_data "Parsed JD"
-        string embedding "1024D vector (JSON)"
-    }
-    RESUME_SECTIONS {
-        json content "Section data"
-        json confidence_flags "Skill confidence"
-    }
+    PROFILES ||--o{ PROJECTS : has
+    USERS ||--o{ JD_ANALYSIS : submits
+    USERS ||--o{ GENERATION_JOBS : queues
+    JD_ANALYSIS ||--o{ DRAFTS : "built from"
+    DRAFTS ||--o{ RESUMES : "exported as"
+    RESUMES ||--o{ EXPORT_ARTIFACTS : files
 ```
+
+Bullet and JD embeddings are stored as JSON next to the rows they describe and reused until the text changes. Drafts store their content and coverage as JSON with a revision number; resumes store the exact snapshot they were exported from.
+
+---
 
 ## 📄 License
 
