@@ -332,11 +332,26 @@ class EvidenceOut(BaseModel):
     text: str
 
 
+class CountedEntry(BaseModel):
+    id: str
+    title: str
+    months: Optional[int] = None
+
+
+class YearsOut(BaseModel):
+    required: float
+    total_months: int
+    counted: list[CountedEntry]
+    unreadable: list[CountedEntry]
+    matched_on: list[str]
+
+
 class CoverageItem(BaseModel):
     requirement: str
     importance: str
     label: str
     evidence: list[EvidenceOut]
+    years: Optional[YearsOut] = None
 
 
 class ProfileCheck(BaseModel):
