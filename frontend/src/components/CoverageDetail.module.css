@@ -1,0 +1,10 @@
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.list {
+  margin: 0;
+  padding-left: 16px;
+}
